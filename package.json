@@ -27,7 +27,9 @@
     "knip": "knip"
   },
   "dependencies": {
+    "@iconify-json/lucide": "^1.2.139",
     "@magicians/ui": "^0.1.0",
+    "@nuxt/ui": "^4.13.1",
     "h3": "^1.15.11",
     "hast-util-sanitize": "^5.0.2",
     "hast-util-to-html": "^9.0.6",
@@ -40,15 +42,14 @@
     "ufo": "^1.6.4"
   },
   "peerDependencies": {
+    "@nuxt/test-utils": "^4.4.0",
     "nuxt": "^4.7.1",
     "vue": "^3.5.47"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "1.2.139",
     "@magicians/config": "0.1.0",
     "@nuxt/schema": "4.7.1",
     "@nuxt/test-utils": "4.4.0",
-    "@nuxt/ui": "4.13.1",
     "@types/hast": "3.0.5",
     "@types/mdast": "4.0.4",
     "@types/node": "24.19.1",
@@ -66,5 +67,10 @@
     "vue": "3.5.47",
     "vue-router": "5.6.1",
     "vue-tsc": "3.4.1"
+  },
+  "peerDependenciesMeta": {
+    "@nuxt/test-utils": {
+      "optional": true
+    }
   }
 }
