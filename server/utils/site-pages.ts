@@ -83,7 +83,7 @@ export function pageReading(site: Site, route: string): PageReading | undefined 
   const at = order.findIndex((each) => each.path === path);
   return {
     title: page.title,
-    html: render(page.nodes, page.lift, (url) => site.resolve(page, url)),
+    html: render(page.source.root, page.nodes, page.lift, (url) => site.resolve(page, url)),
     toc: tocOf(page),
     surround: [order[at - 1] ?? null, order[at + 1] ?? null],
   };

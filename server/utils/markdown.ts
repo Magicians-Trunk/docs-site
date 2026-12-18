@@ -3,7 +3,7 @@ import { defaultSchema, sanitize } from 'hast-util-sanitize';
 import type { Schema } from 'hast-util-sanitize';
 import { toHtml } from 'hast-util-to-html';
 import { common, createLowlight } from 'lowlight';
-import type { Code, Heading, Html, Nodes, Root, RootContent } from 'mdast';
+import type { Code, Definition, Heading, Html, Nodes, Root, RootContent } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { defaultHandlers, toHast } from 'mdast-util-to-hast';
@@ -164,8 +164,10 @@ function handlers(lift: number, resolve: (url: string) => string | null): Handle
       return url === null ? state.all(node) : defaultHandlers.link(state, { ...node, url });
     },
     linkReference(state, node) {
-      // Markdown makes a reference only where a definition names it.
-      const definition = state.definitionById.get(node.identifier.toUpperCase())!;
+      const definition = state.definitionById.get(node.identifier.toUpperCase());
+      if (!definition) {
+        return state.all(node);
+      }
       const url = resolve(definition.url);
       if (url === null) {
         return state.all(node);
@@ -194,12 +196,28 @@ function handlers(lift: number, resolve: (url: string) => string | null): Handle
   };
 }
 
-/** `nodes` of a document, as the sanitized HTML of a page. */
+/** Every link definition under `node`, in order. */
+function definitionsOf(node: Nodes): Definition[] {
+  if (node.type === 'definition') {
+    return [node];
+  }
+  if (!('children' in node)) {
+    return [];
+  }
+  return node.children.flatMap((child) => definitionsOf(child));
+}
+
+/**
+ * `nodes` of `document`, as the sanitized HTML of a page. A reference link finds its definition
+ * anywhere in the document, so a page split from it links as the whole document does.
+ */
 export function render(
+  document: Root,
   nodes: RootContent[],
   lift: number,
   resolve: (url: string) => string | null,
 ): string {
-  const tree = toHast({ type: 'root', children: nodes }, { handlers: handlers(lift, resolve) });
+  const children = [...definitionsOf(document), ...nodes];
+  const tree = toHast({ type: 'root', children }, { handlers: handlers(lift, resolve) });
   return toHtml(sanitize(tree, schema));
 }

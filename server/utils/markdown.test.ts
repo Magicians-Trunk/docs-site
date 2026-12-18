@@ -5,7 +5,7 @@ import { anchor, linksOf, parse, render, slugger, textOf } from './markdown.ts';
 function html(markdown: string, resolve: (url: string) => string | null = (url) => url, lift = 0) {
   const root = parse(markdown);
   anchor(root);
-  return render(root.children, lift, resolve);
+  return render(root, root.children, lift, resolve);
 }
 
 describe('a document’s text', () => {
@@ -61,6 +61,17 @@ describe('a rendered page', () => {
     );
     expect(html('[one][a], [two][b] and [three][c]\n\n[a]: a.md\n[b]: gone.md', lead)).toBe(
       '<p><a href="/to/a.md">one</a>, two and [three][c]</p>',
+    );
+  });
+
+  it('finds a reference’s definition anywhere in its document, or leaves its text', () => {
+    const root = parse('[the guide][ref]\n\nLater.\n\n[ref]: guide.md "The guide"');
+    const first = root.children.slice(0, 1);
+    expect(render(root, first, 0, (url) => url)).toBe(
+      '<p><a href="guide.md" title="The guide">the guide</a></p>',
+    );
+    expect(render({ type: 'root', children: first }, first, 0, (url) => url)).toBe(
+      '<p>the guide</p>',
     );
   });
 

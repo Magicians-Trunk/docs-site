@@ -94,7 +94,12 @@ function notesOf(body: string, id: string, slug: (text: string) => string): stri
     each.heading.data = { hProperties: { id: slug(`${id}-${each.id}`) } };
   }
   const shallowest = Math.min(...anchors.map((each) => each.heading.depth));
-  return render(root.children, anchors.length > 0 ? shallowest - notesHeadingLevel : 0, external);
+  return render(
+    root,
+    root.children,
+    anchors.length > 0 ? shallowest - notesHeadingLevel : 0,
+    external,
+  );
 }
 
 /** The day a release was published, as a reader reads a date, the same in every time zone. */
