@@ -1,0 +1,9 @@
+{
+  // The reference reads each module of the layer, its server's and its test helper's from one
+  // program, with Nuxt's paths and options. The typecheck checks each folder, so TypeDoc checks
+  // none (see: typedoc.json).
+  "extends": "./.playground/.nuxt/tsconfig.app.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["app/**/*.ts", "server/utils/*.ts", "shared/*.ts", "testing/*.ts"],
+  "exclude": ["**/*.test.ts"]
+}

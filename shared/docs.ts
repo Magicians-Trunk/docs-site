@@ -1,0 +1,129 @@
+/**
+ * A set of compiled documents a site shows: the pages that its entry files lead to, through
+ * each page's links to the pages in its own folder and below, as a compiled table of contents
+ * lists them, in the order the compile wrote them.
+ */
+export interface Book {
+  /** The folder every file is under, and that relative links resolve inside. */
+  root: string;
+  /** The files that the pages start from, relative to `root`, in order. */
+  entries: string[];
+  /** Whether each file is split into pages at its headings, as a README that holds a whole guide. */
+  split: boolean;
+}
+
+/**
+ * What a site shows: its own address, which its documents link it by, and its books, in order,
+ * by the path their pages are under: empty for the top of the site.
+ */
+export interface DocsConfig {
+  origin: string;
+  books: Record<string, Book>;
+  /** Where the site's app is released. A site without this setting lists no releases. */
+  releases?: ReleasesConfig;
+}
+
+/**
+ * Where a site's app is released: the GitHub repository whose GitHub Releases hold its packages and
+ * notes, as `owner/name`, and the Homebrew cask that installs it, when there is one. The releases
+ * show after the page at `page`, the path of a page of the site.
+ */
+export interface ReleasesConfig {
+  repository: string;
+  page: string;
+  cask?: string;
+}
+
+/** Where search's one file is: `nuxt generate` writes it, and search loads it. */
+export const SEARCH_FILE = '/api/docs/search.json';
+
+/**
+ * A link in the site's navigation: a page, which may lead a group of pages, or a group that a
+ * heading of a page leads, which links to that heading and is no page of its own.
+ */
+export interface NavItem {
+  title: string;
+  path: string;
+  heading?: boolean;
+  children?: NavItem[];
+}
+
+/** A part of a page as search finds it: the page itself at level 1, or one of its sections. */
+export interface SearchFile {
+  /** The page's path, with the section's anchor after `#`. */
+  id: string;
+  title: string;
+  /** The headings the section is under, the page's own first. */
+  titles: string[];
+  level: number;
+  content: string;
+}
+
+/** A heading in a page's list of what it holds, with the headings under it. */
+export interface TocLink {
+  id: string;
+  text: string;
+  depth: number;
+  children?: TocLink[];
+}
+
+/**
+ * What every page shows of the site: its name and its navigation. What search looks through comes
+ * apart, once, so no page carries it.
+ */
+export interface SiteMap {
+  title: string;
+  navigation: NavItem[];
+  /** The path of the page that the releases follow, on a site that lists them. */
+  releases?: string;
+}
+
+/** One page: its title, its HTML, its headings, and the pages before and after it. */
+export interface PageReading {
+  title: string;
+  html: string;
+  toc: TocLink[];
+  surround: [NavItem | null, NavItem | null];
+}
+
+/**
+ * A file of a release, by its name.
+ *
+ * @public
+ */
+export interface ReleaseFile {
+  name: string;
+  url: string;
+}
+
+/** A package of a release that a reader downloads: the system it is for, its chip, and its file. */
+export interface Download {
+  system: 'mac' | 'windows' | 'linux';
+  chip: 'arm64' | 'x64';
+  file: string;
+  url: string;
+}
+
+/** One release, as the site lists it: its notes as HTML, and the packages it carries. */
+export interface ReleaseReading {
+  /** The anchor of its heading. */
+  id: string;
+  name: string;
+  /** The day GitHub published it, as a reader reads a date. */
+  published: string;
+  prerelease: boolean;
+  /** Its page on GitHub, which lists every file it holds. */
+  url: string;
+  notes: string;
+  downloads: Download[];
+  /** Every file the release holds, the downloads included. */
+  files: ReleaseFile[];
+}
+
+/** What the site shows of its releases: every published one, newest first, and the cask, if any. */
+export interface ReleasesReading {
+  releases: ReleaseReading[];
+  /** The anchors of the Download and What changed headings, which no heading of the page has. */
+  anchors: { download: string; changes: string };
+  cask?: string;
+}

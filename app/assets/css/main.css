@@ -1,0 +1,93 @@
+/* A docs site's Tailwind: the shared layer's, with this layer's own classes, in one build. */
+@import '@magicians/ui/app/assets/css/main.css';
+
+@source "../../../";
+
+/* Strings in code: Nuxt UI's success is too light to read on the page, so a deeper step of it. */
+:root {
+  --doc-code-string: var(--ui-color-success-700);
+}
+.dark {
+  --doc-code-string: var(--ui-color-success-400);
+}
+
+/* A page, as its document compiles, in the shared reading look (@magicians/ui, reading.css), with
+   what only a docs site has: headings that link to themselves, and code and tables that scroll in
+   their own box. These stand outside a layer, as the reading look does, so they come after it. */
+.doc-body :is(h1, h2, h3, h4, h5, h6) > a {
+  color: inherit;
+  text-decoration: none;
+}
+.doc-body :is(h1, h2, h3, h4, h5, h6) > a:hover::after {
+  content: ' #';
+  color: var(--ui-text-dimmed);
+}
+/* A download is a button, not a link in the text, so it keeps the button's own colour. */
+.doc-body .doc-downloads a {
+  color: revert-layer;
+  text-decoration: revert-layer;
+}
+/* A code block scrolls in its own box, so the page never scrolls sideways. */
+.doc-body pre code {
+  overflow-wrap: normal;
+  white-space: pre;
+}
+/* A table scrolls in its own box too. */
+.doc-body .doc-table {
+  overflow-x: auto;
+}
+.doc-body table {
+  overflow-wrap: normal;
+}
+
+/* Code colours, from the theme's own, so they read as well in light as in dark. */
+.hljs-comment,
+.hljs-quote {
+  color: var(--ui-text-muted);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-meta {
+  color: var(--ui-primary);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--doc-code-string);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-variable,
+.hljs-template-variable {
+  color: var(--ui-warning);
+}
+.hljs-title,
+.hljs-section,
+.hljs-name,
+.hljs-attr,
+.hljs-attribute,
+.hljs-property {
+  color: var(--ui-info);
+}
+.hljs-deletion {
+  color: var(--ui-error);
+}
+
+/* On this page is a panel, whose tab names it: its list of headings stays open, with no heading of
+   its own over it at any width. */
+.docs-headings [data-slot='trigger'] {
+  display: none;
+}
+
+/* A focused link shows a ring in the full primary colour, 2px off its edge, as the shared layer's
+   controls do. */
+@layer base {
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
+  }
+}

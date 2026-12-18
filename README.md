@@ -1,0 +1,107 @@
+# @magicians/docs-site
+A Nuxt layer that makes a docs site from compiled Markdown. It reads the pages where a compile writes them, and never copies them. Each page shows in the reader frame of GrimSpec's Help, with the site's search, the site's pages in Pages, and the page's headings in On this page. Links to the pages before and after it end the page. grimspec.com and magicianstrunk.org use it.
+The layer extends [@magicians/ui](https://github.com/Magicians-Trunk/ui), so the site has The Magicians Trunk's look.
+
+## Install @magicians/docs-site
+The package is not on npm. It installs from its public Git repository, [Magicians-Trunk/docs-site](https://github.com/Magicians-Trunk/docs-site). The layer installs [@magicians/ui](https://magicianstrunk.org/ui) from npm. Two dependencies of @magicians/ui, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
+First, allow the two builds. Add these lines to the `pnpm-workspace.yaml` in your project's root, and make the file if your project has none:
+```
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+```
+Then install the package:
+```
+pnpm add github:Magicians-Trunk/docs-site
+```
+Your site also needs `nuxt` and `vue`.
+
+## Concepts
+This page uses these terms:
+
+* Book - a set of compiled pages. A book starts from its entry files, and takes in each page that they link in their own folder and below. Its pages come in the order of the compile.
+* Entry file - a file that a book starts from, such as a `README.md` that holds a table of contents.
+* Split book - a book whose files each become several pages, one for each heading at the shallowest level that a file uses more than once. A README that holds a whole guide is a split book.
+* Origin - the site's own address. A link in a page to that address goes to the page on the site.
+
+## Make a docs site
+
+1. Install the package.
+2. Make a Nuxt app whose `nuxt.config.ts` extends the layer, and names the site's books in `runtimeConfig.docs`:
+
+```
+import type { DocsConfig } from '@magicians/docs-site/shared/docs.ts';
+
+const docs: DocsConfig = {
+  origin: 'https://docs.example.com',
+  books: {
+    '': { root: '../docs', entries: ['README.md'], split: false },
+  },
+};
+
+export default defineNuxtConfig({
+  extends: ['@magicians/docs-site'],
+  runtimeConfig: { docs },
+});
+```
+
+1. Run `nuxt dev` to see the site. A page reloads when you save its file.
+2. Run `nuxt generate` to make the site for a static host. It writes every page that the navigation links, and the one file that search loads. When a link on the site leads to no page or heading, it writes nothing, and names each such link and its page.
+
+A site imports each module of the layer by its path, such as [`DocsConfig`](https://magicianstrunk.org/docs-site/reference/api/shared/docs/interfaces/DocsConfig) from `@magicians/docs-site/shared/docs.ts`. The [reference](https://magicianstrunk.org/docs-site/reference/api) gives each module, from its TSDoc.
+Each key of `books` is the path that the book's pages are under on the site. An empty key puts the book at the top of the site. Each book has these settings:
+
+* `root` - the folder of the book's files. Its relative links resolve inside it.
+* `entries` - the files that the book starts from, relative to `root`, in order.
+* `split` - whether each file of the book becomes several pages, one for each heading.
+
+A site that ships an app can list the app's releases, with `releases` beside `books` in `runtimeConfig.docs`. It has these settings:
+
+* `repository` - the GitHub repository whose GitHub Releases hold the app, as `owner/name`.
+* `page` - the path of the page of the site that the releases follow.
+* `cask` - the Homebrew cask that installs the app, when there is one.
+
+`nuxt generate` reads the releases from GitHub, so the site shows each new release once it is made again. It stops when GitHub does not list them, and when `page` is no page of the site.
+
+## How the pages show
+
+* Paths - a page's path on the site is its path in the book, with no `.md`. A `README.md` stands for its folder.
+* Addresses - each page opens by its own address on a static host, with or without a slash at its end.
+* Frame - each page shows in the reader frame that GrimSpec's Help shows its pages in (see: @magicians/ui, MagiciansReader). The title bar holds the site's name, which links to the first page, search, and the light or dark switch. On this page is a panel beside the page, and lists its headings.
+* Search - search finds each page, and each heading on a page. It loads what it looks through once, the first time the reader opens it, so no page carries it. When the load fails, search says so, and the next open tries again.
+* Pages - the site's pages show as GrimSpec's binder shows a project. Each section is folded until the reader opens it. The folds stay as the reader left them, from page to page and after a reload, for the browser session. A page opens the sections that hold it.
+* Keys - Pages takes the tree's keys (see: @magicians/ui, useTreeKeys). Up and Down move the focus through the rows, and Return or Space opens the page. On a Mac, Option-Up and Option-Down go to the first and last row, and Home and End scroll Pages to its top and bottom and leave the focus where it is. On any other system, Home and End go to the first and last row. Right unfolds a section, or goes into one that is open already. Left folds a section, or goes up to the section that holds the row. A name's first letters, typed, go to its row. On a Mac, Option with Right or Left unfolds or folds a section and everything in it. On any other system, * unfolds every section beside the row.
+* Titles - a page's title is its top heading. A page with none takes the title that its table of contents lists it by.
+* Links - a link to another page of the site goes to that page. In `nuxt dev`, a link to a file that the site does not show stays as its text. `nuxt generate` stops on such a link.
+* Headings - each heading links to itself, with the anchor that GitHub gives it.
+* Code - each code block takes the colours of the language that it names. A block that names none takes the colours of the language that it reads as.
+* Safety - each page holds only the HTML that GitHub allows. Markup in a page, such as `<Install>`, shows as its text.
+* Releases - on a site that lists them, the page that `releases` names ends with them. First come the latest release's downloads, one button for each computer that it has a package for, and every file of the release. With a cask, the command that installs it comes next. Then comes what changed in each release, newest first, from its notes on GitHub, with a link to the release's own page. A pre-release offers its downloads only while there is no release. Their headings follow the page's own in On this page.
+* Colours - the site is light or dark as the reader's system is, until the reader chooses.
+* Icons - the icons ship with the pages, so the site fetches nothing from an icon service.
+
+## Develop @magicians/docs-site
+Run each check in the package folder. To lint the code, run this command:
+```
+vp run lint
+```
+To check the types, run this command:
+```
+vp run typecheck
+```
+To run the tests, run this command. The tests need 100% coverage.
+```
+vp run test
+```
+To build the layer in its test host, as a site builds it, run this command:
+```
+vp run build
+```
+To find unused files, exports and dependencies, run this command:
+```
+vp run knip
+```
+To make the reference in the package, run `vp run docs:reference`. It writes the reference from the TSDoc of each module into `docs/reference/api`.
+
+## License
+Apache-2.0. See [LICENSE](https://github.com/Magicians-Trunk/docs-site/blob/main/LICENSE).

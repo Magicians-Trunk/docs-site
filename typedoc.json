@@ -1,0 +1,32 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@magicians/docs-site reference",
+  // Each module that a site imports by its path. The components are Vue files, which TypeDoc can't
+  // read. The routes, the app config and the router options are Nuxt's files, which no site imports.
+  "entryPoints": ["app/**/*.ts", "server/utils/*.ts", "shared/*.ts", "testing/*.ts"],
+  "exclude": ["**/*.test.ts", "app/app.config.ts", "app/router.options.ts"],
+  // The .vue files that a module imports have their types only in vue-tsc, so TypeDoc skips the
+  // type check (see: tsconfig.typedoc.json).
+  "tsconfig": "tsconfig.typedoc.json",
+  "skipErrorChecking": true,
+  "plugin": ["typedoc-plugin-markdown"],
+  "out": "docs/reference/api",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "validation": { "notExported": true, "invalidLink": true, "notDocumented": true },
+  // Each kind but Property. TypeDoc lists each key of an object, such as a book's or a search
+  // file's, as a property, so a key needs no TSDoc of its own.
+  "requiredToBeDocumented": [
+    "Enum",
+    "EnumMember",
+    "Variable",
+    "Function",
+    "Class",
+    "Interface",
+    "Method",
+    "Accessor",
+    "TypeAlias"
+  ],
+  "treatValidationWarningsAsErrors": true
+}

@@ -1,0 +1,333 @@
+import { describe, expect, it } from 'vite-plus/test';
+import type { DocsConfig } from '../../shared/docs.ts';
+import { buildSite, deadLinksError, inOrder } from './site.ts';
+import { anchorsOf, pageReading, searchFiles, siteMap } from './site-pages.ts';
+
+/** A compile's documents, by their full paths. */
+const FILES: Record<string, string> = {
+  '/book/README.md': [
+    '# Home',
+    'Intro.',
+    '## Contents',
+    '* [The Guide](guide/README.md)',
+    '* [Alone](alone.md)',
+    '* [Outside](../elsewhere.md)',
+    '* [Missing](missing.md)',
+    'See [part two](guide/step.md#do-it), [the top](#contents), [mail](mailto:a@b.c).',
+  ].join('\n\n'),
+  '/book/guide/README.md': ['# Guide', '* [Step](step.md)', '* [Deep](deep/page.md)'].join('\n\n'),
+  '/book/guide/step.md': [
+    '# Step',
+    '## Do it',
+    'Go [home](../README.md), [on the site](https://docs.test/guide/step#do-it), [round](https://docs.test), [by path](/guide), [nowhere](#nope), [odd](bad%zz.md) and [odd too](#%zz).',
+    '[ref]: https://docs.test/guide',
+  ].join('\n\n'),
+  '/book/guide/deep/page.md': 'Words only.',
+  '/book/alone.md': '## Only Sub\n\nText.',
+  '/elsewhere.md': '# Elsewhere',
+  '/split/README.md': [
+    '# Split',
+    'Before.',
+    '## One',
+    '### Inner',
+    'See [two](#two) and [the guide](https://docs.test/guide#guide).',
+    '## Two',
+    'Back to [one](#one), [inner](#inner) and [a later part](https://docs.test/split/one#inner).',
+  ].join('\n\n'),
+  '/notes/notes.md': 'Plain text.',
+  '/one/README.md': '# Only\n\nText.',
+};
+
+const CONFIG: DocsConfig = {
+  origin: 'https://docs.test',
+  books: {
+    '': { root: '/book', entries: ['README.md'], split: false },
+    '/split': { root: '/split', entries: ['README.md'], split: true },
+    '/notes': { root: '/notes', entries: ['notes.md', 'absent.md'], split: false },
+    '/one': { root: '/one', entries: ['README.md'], split: true },
+  },
+};
+
+const read = (file: string) => FILES[file];
+const site = buildSite(CONFIG, read);
+const page = (route: string) => site.pages.find((each) => each.route === route)!;
+
+describe('a site’s pages', () => {
+  it('are each book’s entries, then the documents they list in their own folder and below, in order', () => {
+    expect(site.pages.map((each) => [each.route, each.title])).toEqual([
+      ['/', 'Home'],
+      ['/guide', 'Guide'],
+      ['/guide/step', 'Step'],
+      ['/guide/deep/page', 'Deep'],
+      ['/alone', 'Alone'],
+      ['/split', 'Split'],
+      ['/split/one', 'One'],
+      ['/split/two', 'Two'],
+      ['/notes/notes', 'notes'],
+      ['/one', 'Only'],
+    ]);
+  });
+
+  it('take the site’s name from its first page, and have none with no pages', () => {
+    expect(site.title).toBe('Home');
+    expect(buildSite({ origin: 'https://docs.test', books: {} }, read).title).toBe('');
+  });
+
+  it('are read again when a document changes, and kept while it does not', () => {
+    const changed = buildSite(CONFIG, (file) =>
+      file === '/book/alone.md' ? '# Changed' : read(file),
+    );
+    expect(changed.pages.find((each) => each.route === '/alone')?.title).toBe('Changed');
+    expect(buildSite(CONFIG, read).pages[0]!.source).toBe(site.pages[0]!.source);
+  });
+});
+
+describe('the navigation', () => {
+  it('groups a folder’s documents under its README, and a split document’s pages under it', () => {
+    expect(site.navigation).toEqual([
+      {
+        title: 'Home',
+        path: '/',
+        children: [
+          {
+            title: 'Guide',
+            path: '/guide',
+            children: [
+              { title: 'Step', path: '/guide/step' },
+              { title: 'Deep', path: '/guide/deep/page' },
+            ],
+          },
+          { title: 'Alone', path: '/alone' },
+        ],
+      },
+      {
+        title: 'Split',
+        path: '/split',
+        children: [
+          { title: 'One', path: '/split/one' },
+          { title: 'Two', path: '/split/two' },
+        ],
+      },
+      { title: 'notes', path: '/notes/notes' },
+      { title: 'Only', path: '/one' },
+    ]);
+    expect(inOrder(site.navigation).map((each) => each.path)).toEqual(
+      site.pages.map((each) => each.route),
+    );
+  });
+
+  it('groups a README’s documents under each heading it lists them under, when it has more than one', () => {
+    const listed: Record<string, string> = {
+      '/ref/README.md': [
+        '# Ref',
+        'Start with [the first](first.md).',
+        '## Classes',
+        '* [A](classes/a.md)',
+        '* [B](classes/b.md)',
+        '## Functions',
+        '* [F](functions/f.md)',
+        '* [A again](classes/a.md), [the site](https://docs.test) and [the top](#classes)',
+      ].join('\n\n'),
+      '/ref/first.md': '# First',
+      '/ref/classes/a.md': '# A',
+      '/ref/classes/b.md': '# B',
+      '/ref/functions/f.md': '# F',
+    };
+    const ref = buildSite(
+      {
+        origin: 'https://docs.test',
+        books: { '/ref': { root: '/ref', entries: ['README.md'], split: false } },
+      },
+      (file) => listed[file],
+    );
+    expect(ref.navigation).toEqual([
+      {
+        title: 'Ref',
+        path: '/ref',
+        children: [
+          { title: 'First', path: '/ref/first' },
+          {
+            title: 'Classes',
+            path: '/ref#classes',
+            heading: true,
+            children: [
+              { title: 'A', path: '/ref/classes/a' },
+              { title: 'B', path: '/ref/classes/b' },
+            ],
+          },
+          {
+            title: 'Functions',
+            path: '/ref#functions',
+            heading: true,
+            children: [{ title: 'F', path: '/ref/functions/f' }],
+          },
+        ],
+      },
+    ]);
+    expect(inOrder(ref.navigation).map((each) => each.path)).toEqual(
+      ref.pages.map((each) => each.route),
+    );
+  });
+});
+
+/** Where the link `url` on the page at `route` leads. */
+const lead = (route: string, url: string) => site.resolve(page(route), url);
+
+describe('a link on a page', () => {
+  it('to a document leads to its page, at the heading it names', () => {
+    expect(lead('/', 'guide/README.md')).toBe('/guide');
+    expect(lead('/', 'guide/step.md#do-it')).toBe('/guide/step#do-it');
+    expect(lead('/guide/step', '../README.md')).toBe('/');
+  });
+
+  it('to the site’s own address, or a path on it, leads to that page', () => {
+    expect(lead('/guide/step', 'https://docs.test/guide/step#do-it')).toBe('#do-it');
+    expect(lead('/guide/step', 'https://docs.test')).toBe('/');
+    expect(lead('/guide/step', '/guide/')).toBe('/guide');
+    expect(lead('/split', 'https://docs.test/split/one#inner')).toBe('/split/one#inner');
+  });
+
+  it('to a heading leads to the page of its document that holds it', () => {
+    expect(lead('/', '#contents')).toBe('#contents');
+    expect(lead('/split/one', '#two')).toBe('/split/two');
+    expect(lead('/split/two', '#inner')).toBe('/split/one#inner');
+    expect(lead('/split/one', 'https://docs.test/guide#guide')).toBe('/guide');
+  });
+
+  it('elsewhere is left as written', () => {
+    expect(lead('/', 'mailto:a@b.c')).toBe('mailto:a@b.c');
+    expect(lead('/', 'https://example.com/x')).toBe('https://example.com/x');
+  });
+
+  it('to nothing on the site leads nowhere, and is listed with the heading a page lacks', () => {
+    expect(lead('/', 'missing.md')).toBeNull();
+    expect(lead('/', '../elsewhere.md')).toBeNull();
+    expect(lead('/', 'https://docs.test/nope')).toBeNull();
+    expect(lead('/guide/step', '#nope')).toBe('#nope');
+    expect(lead('/split', '#nope')).toBe('#nope');
+    expect(lead('/', 'guide/step.md#nope')).toBe('/guide/step#nope');
+    expect(site.dead).toEqual([
+      { route: '/', url: '../elsewhere.md', reason: 'no page' },
+      { route: '/', url: 'missing.md', reason: 'no page' },
+      { route: '/guide/step', url: '#nope', reason: 'no heading' },
+      { route: '/guide/step', url: 'bad%zz.md', reason: 'no page' },
+      { route: '/guide/step', url: '#%zz', reason: 'no heading' },
+    ]);
+  });
+
+  it('that leads nowhere stops the site, with each such link and the page it is on', () => {
+    expect(deadLinksError(site)?.message).toBe(
+      [
+        '5 links lead to no page or heading of the site:',
+        '* / links ../elsewhere.md: no page',
+        '* / links missing.md: no page',
+        '* /guide/step links #nope: no heading',
+        '* /guide/step links bad%zz.md: no page',
+        '* /guide/step links #%zz: no heading',
+      ].join('\n'),
+    );
+    const one = { ...site, dead: site.dead.slice(0, 1) };
+    expect(deadLinksError(one)?.message).toMatch(/^1 link leads to no page or heading/);
+    expect(deadLinksError({ ...site, dead: [] })).toBeUndefined();
+  });
+});
+
+describe('what every page shows of the site', () => {
+  it('is its name and navigation, with nothing for search', () => {
+    expect(siteMap(site)).toEqual({ title: 'Home', navigation: site.navigation });
+  });
+
+  it('names the page its releases follow, when the site lists them', () => {
+    expect(siteMap(site, '/last')).toEqual({
+      title: 'Home',
+      navigation: site.navigation,
+      releases: '/last',
+    });
+  });
+});
+
+describe('the anchors of a page', () => {
+  it('are those of each of its headings, and none for a page the site does not have', () => {
+    expect(anchorsOf(site, '/guide/step')).toEqual(['step', 'do-it']);
+    expect(anchorsOf(site, '/nope')).toEqual([]);
+  });
+});
+
+describe('what search looks through', () => {
+  it('is each page and section', () => {
+    const files = searchFiles(site);
+    expect(files.filter((file) => file.id.startsWith('/split'))).toEqual([
+      { id: '/split', title: 'Split', titles: [], level: 1, content: 'Before.' },
+      { id: '/split/one', title: 'One', titles: [], level: 1, content: '' },
+      {
+        id: '/split/one#inner',
+        title: 'Inner',
+        titles: ['One'],
+        level: 2,
+        content: 'See two and the guide.',
+      },
+      {
+        id: '/split/two',
+        title: 'Two',
+        titles: [],
+        level: 1,
+        content: 'Back to one, inner and a later part.',
+      },
+    ]);
+    expect(files.find((file) => file.id === '/alone#only-sub')).toEqual({
+      id: '/alone#only-sub',
+      title: 'Only Sub',
+      titles: ['Alone'],
+      level: 2,
+      content: 'Text.',
+    });
+  });
+
+  it('titles each section for search by the headings it is under', () => {
+    const nested = buildSite(CONFIG, (file) =>
+      file === '/book/README.md' ? '# A\n\n## B\n\n### C\n\n## D' : read(file),
+    );
+    expect(
+      searchFiles(nested)
+        .filter((file) => file.id.startsWith('/#'))
+        .map(({ id, titles }) => [id, titles]),
+    ).toEqual([
+      ['/#b', ['A']],
+      ['/#c', ['A', 'B']],
+      ['/#d', ['A']],
+    ]);
+  });
+});
+
+describe('a page', () => {
+  it('shows its document’s part, its headings, and the pages before and after it', () => {
+    const one = pageReading(site, '/split/one/')!;
+    expect(one.title).toBe('One');
+    expect(one.html).toContain('<h1 id="one"><a href="#one">One</a></h1>');
+    expect(one.html).toContain('<a href="/split/two">two</a>');
+    expect(one.toc).toEqual([{ id: 'inner', text: 'Inner', depth: 2 }]);
+    expect(one.surround).toEqual([
+      { title: 'Split', path: '/split' },
+      { title: 'Two', path: '/split/two' },
+    ]);
+  });
+
+  it('lists its headings nested by level', () => {
+    const home = pageReading(
+      buildSite(CONFIG, (file) =>
+        file === '/book/README.md' ? '# A\n\n## B\n\n### C\n\n## D' : read(file),
+      ),
+      '/',
+    )!;
+    expect(home.toc).toEqual([
+      { id: 'b', text: 'B', depth: 2, children: [{ id: 'c', text: 'C', depth: 3 }] },
+      { id: 'd', text: 'D', depth: 2 },
+    ]);
+    expect(home.surround[0]).toBeNull();
+  });
+
+  it('is nothing where the site has none', () => {
+    expect(pageReading(site, '/nope')).toBeUndefined();
+    expect(pageReading(site, '/one')!.surround[1]).toBeNull();
+  });
+});

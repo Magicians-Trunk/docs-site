@@ -1,0 +1,168 @@
+<script setup lang="ts">
+import type { ButtonProps, ContentSearchItem } from '@nuxt/ui';
+import { computed, onMounted, shallowRef, useTemplateRef } from 'vue';
+import type { ButtonHTMLAttributes } from 'vue';
+import { withoutTrailingSlash } from 'ufo';
+import { createError, useAppConfig, useColorMode, useRoute } from '#imports';
+import { ClientOnly, NuxtLink, NuxtPage } from '#components';
+import UColorModeButton from '@nuxt/ui/components/color-mode/ColorModeButton.vue';
+import UContentSearch from '@nuxt/ui/components/content/ContentSearch.vue';
+import UContentSearchButton from '@nuxt/ui/components/content/ContentSearchButton.vue';
+import UContentToc from '@nuxt/ui/components/content/ContentToc.vue';
+import MagiciansApp from '@magicians/ui/app/components/MagiciansApp.vue';
+import MagiciansReader from '@magicians/ui/app/components/MagiciansReader.vue';
+import MagiciansSkipLink from '@magicians/ui/app/components/MagiciansSkipLink.vue';
+import MagiciansTooltip from '@magicians/ui/app/components/MagiciansTooltip.vue';
+import { itemAt, pageItemsOf } from './binder/page-items.ts';
+import DocsBinder from './components/DocsBinder.vue';
+import SearchEmpty from './components/SearchEmpty.vue';
+import { searchNavigationOf } from './composables/search-navigation.ts';
+import { useSearchFiles } from './composables/useSearchFiles.ts';
+import { useShownHeadings } from './composables/useShownHeadings.ts';
+import { useSiteMap } from './composables/useSiteMap.ts';
+import { linkSays } from './utils/link-says.ts';
+
+/**
+ * Every page's frame, in the Trunk's reader, as GrimSpec's Help reads its docs: a link past the
+ * frame, a title bar with the site's name as a link home, search and the light or dark switch, the
+ * site's pages in Pages, the page, and its headings in On this page. Every word in it is a heading
+ * of the site's own documents, the name of a control, or what search found. The page's one tooltip
+ * shows each control's `title`, as in every app of The Trunk.
+ */
+const { data } = await useSiteMap();
+if (!data.value) {
+  throw createError({ statusCode: 500, statusMessage: 'The site failed to load', fatal: true });
+}
+const site = data.value;
+const main = useTemplateRef('main');
+const { files, loading, failure } = useSearchFiles();
+
+/**
+ * The title of the page that shows, as the navigation names it, on the page's tab. The frame draws
+ * before the page, so it has the title from the navigation it already holds.
+ */
+const route = useRoute();
+const items = pageItemsOf(site.navigation);
+/** The navigation as search reads it. */
+const searchNavigation = searchNavigationOf(site.navigation);
+const pageTitle = computed(
+  () => itemAt(items, withoutTrailingSlash(route.path))?.title ?? site.title,
+);
+/** The headings of the page that shows, as the page gives them, which On this page lists. */
+const headings = useShownHeadings();
+
+/**
+ * The icon-only buttons say in their tooltips what they do. Nuxt UI types a button by its props
+ * alone, and Vue passes the `title` through to the button as an attribute.
+ */
+type Titled = ButtonProps & ButtonHTMLAttributes;
+const colorMode = useColorMode();
+/**
+ * Whether the page is in the browser. A prerendered page can't know the reader's mode, so the
+ * switch says the other mode once the browser has it.
+ */
+const inBrowser = shallowRef(false);
+onMounted(() => (inBrowser.value = true));
+const darkNow = computed(() => inBrowser.value && colorMode.value === 'dark');
+const colorModeTitle = computed(() =>
+  darkNow.value ? 'Switches to light mode' : 'Switches to dark mode',
+);
+const colorModeLabel = computed(() =>
+  darkNow.value ? 'Switch to light mode' : 'Switch to dark mode',
+);
+const searchClose: Titled = { title: 'Closes the search' };
+/**
+ * What each of search's theme items does. Nuxt UI builds them itself, each with its own icon from
+ * the app's config, so its icon says which one it is.
+ */
+const { icons } = useAppConfig().ui;
+const THEME_SAYS = new Map<ContentSearchItem['icon'], string>([
+  [icons.system, "Follows the computer's light or dark mode"],
+  [icons.light, 'Switches to light mode'],
+  [icons.dark, 'Switches to dark mode'],
+]);
+/** What a heading's link in On this page does: it scrolls the page, and loads nothing. */
+const SCROLLS_TO_HEADING = 'Scrolls to the heading it names';
+const PAGES = {
+  label: 'Pages',
+  shows: 'Shows the list of pages',
+  says: 'Brings back Pages',
+  said: 'the list of pages',
+};
+const CONTENTS = {
+  label: 'On this page',
+  shows: 'Shows the headings of the page',
+  says: 'Brings back On this page',
+  said: 'the headings',
+};
+</script>
+
+<template>
+  <MagiciansApp>
+    <MagiciansSkipLink label="Skip to the page" :target="() => main?.focus()" />
+    <MagiciansReader
+      :name="site.title"
+      :pages-panel="PAGES"
+      :page="pageTitle"
+      :page-shows="`Shows ${pageTitle}`"
+      :contents-panel="CONTENTS"
+    >
+      <template #name>
+        <NuxtLink
+          to="/"
+          class="min-w-0 truncate text-xs font-medium text-toned"
+          title="Opens the first page"
+          >{{ site.title }}</NuxtLink
+        >
+      </template>
+      <template #title-bar>
+        <UContentSearchButton title="Searches the pages" size="xs" />
+        <UColorModeButton :title="colorModeTitle" :aria-label="colorModeLabel" size="xs" />
+      </template>
+      <template #pages>
+        <DocsBinder :navigation="site.navigation" />
+      </template>
+      <div ref="main" tabindex="-1" class="flex min-h-0 flex-1 flex-col outline-none">
+        <NuxtPage :page-key="(route) => withoutTrailingSlash(route.path)" />
+      </div>
+      <template #contents>
+        <UContentToc
+          v-if="headings.length > 0"
+          class="docs-headings"
+          :links="headings"
+          highlight
+          open
+        >
+          <template #link="{ link }">
+            <span :title="SCROLLS_TO_HEADING">{{ link.text }}</span>
+          </template>
+        </UContentToc>
+      </template>
+    </MagiciansReader>
+    <ClientOnly>
+      <UContentSearch
+        :files="files"
+        :navigation="searchNavigation"
+        placeholder="Search the pages"
+        :loading="loading"
+        :close="searchClose"
+      >
+        <!--
+          Nuxt UI builds each result itself, and gives its link no title. The results leave their
+          trailing slot empty, so what a result opens sits there, and the tooltip finds it inside
+          the result's link. Each result carries its level, which the theme's items have not: a
+          result at level 1 is a page, and any other a heading on one. A theme item says what it
+          switches to.
+        -->
+        <template #item-trailing="{ item }">
+          <span v-if="item.level !== undefined" :title="linkSays(item.level > 1)" />
+          <span v-else :title="THEME_SAYS.get(item.icon)" />
+        </template>
+        <template #empty="{ searchTerm }">
+          <SearchEmpty :search-term="searchTerm" :loading="loading" :failure="failure" />
+        </template>
+      </UContentSearch>
+    </ClientOnly>
+    <MagiciansTooltip />
+  </MagiciansApp>
+</template>

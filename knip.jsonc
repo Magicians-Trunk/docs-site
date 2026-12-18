@@ -1,0 +1,19 @@
+{
+  // A Nuxt layer: a site extends it, and its own tests import the crawl helper.
+  "entry": ["testing/crawl.ts"],
+  "nuxt": { "config": ["nuxt.config.ts", ".playground/nuxt.config.ts"] },
+  // The Vitest config loads Nuxt, whose modules write their log to stdout, in front of knip's
+  // report. So knip runs no config, and takes the tests that it names.
+  "vitest": { "config": [], "entry": ["vitest.config.ts", "**/*.test.ts"] },
+  "ignoreDependencies": [
+    // `nuxt typecheck`, in the typecheck task of vite.config.ts, runs vue-tsc. knip doesn't read
+    // the task.
+    "vue-tsc",
+    // The icon collection that Nuxt Icon loads by name.
+    "@iconify-json/lucide",
+  ],
+  "rules": {
+    // In The Trunk, the catalog is the root's. A copy out writes each version in its place.
+    "catalogReferences": "off",
+  },
+}
