@@ -312,6 +312,17 @@ describe('a page', () => {
     ]);
   });
 
+  it('links a reference whose definition sits on a later page of its split document', () => {
+    const split = buildSite(CONFIG, (file) =>
+      file === '/split/README.md'
+        ? '# Split\n\n## One\n\nSee [the guide][ref].\n\n## Two\n\n[ref]: https://docs.test/guide'
+        : read(file),
+    );
+    expect(pageReading(split, '/split/one')!.html).toContain(
+      '<p>See <a href="/guide">the guide</a>.</p>',
+    );
+  });
+
   it('lists its headings nested by level', () => {
     const home = pageReading(
       buildSite(CONFIG, (file) =>
