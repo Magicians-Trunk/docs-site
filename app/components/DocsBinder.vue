@@ -10,11 +10,12 @@ import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from
 import { withoutTrailingSlash } from 'ufo';
 import { navigateTo, useRoute } from '#imports';
 import { NuxtLink } from '#components';
-import MagiciansTree from '@magicians/ui/app/components/MagiciansTree.vue';
-import MagiciansTreeFold from '@magicians/ui/app/components/MagiciansTreeFold.vue';
-import { useTreeFolds } from '@magicians/ui/app/composables/useTreeFolds.ts';
+import MagiciansTree from '@magicians/ui/app/tree/MagiciansTree.vue';
+import MagiciansTreeFold from '@magicians/ui/app/tree/MagiciansTreeFold.vue';
+import { useTreeFolds } from '@magicians/ui/app/tree/useTreeFolds.ts';
 import { flatRows, rowsOf } from '@magicians/ui/app/tree/rows.ts';
 import type { Row } from '@magicians/ui/app/tree/rows.ts';
+import { useTreeKeys } from '@magicians/ui/app/tree/useTreeKeys.ts';
 import type { NavItem } from '../../shared/docs.ts';
 import { holdersOf, pageItemsOf } from '../binder/page-items.ts';
 import type { PageItem } from '../binder/page-items.ts';

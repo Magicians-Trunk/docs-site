@@ -1,5 +1,5 @@
 /* A docs site's Tailwind: the shared layer's, with this layer's own classes, in one build. */
-@import '@magicians/ui/app/assets/css/main.css';
+@import '@magicians/ui/app/theme/main.css';
 
 @source "../../../";
 

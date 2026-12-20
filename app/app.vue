@@ -9,10 +9,10 @@ import UColorModeButton from '@nuxt/ui/components/color-mode/ColorModeButton.vue
 import UContentSearch from '@nuxt/ui/components/content/ContentSearch.vue';
 import UContentSearchButton from '@nuxt/ui/components/content/ContentSearchButton.vue';
 import UContentToc from '@nuxt/ui/components/content/ContentToc.vue';
-import MagiciansApp from '@magicians/ui/app/components/MagiciansApp.vue';
-import MagiciansReader from '@magicians/ui/app/components/MagiciansReader.vue';
-import MagiciansSkipLink from '@magicians/ui/app/components/MagiciansSkipLink.vue';
-import MagiciansTooltip from '@magicians/ui/app/components/MagiciansTooltip.vue';
+import MagiciansApp from '@magicians/ui/app/shell/MagiciansApp.vue';
+import MagiciansReader from '@magicians/ui/app/reader/MagiciansReader.vue';
+import MagiciansSkipLink from '@magicians/ui/app/shell/MagiciansSkipLink.vue';
+import MagiciansTooltip from '@magicians/ui/app/tooltip/MagiciansTooltip.vue';
 import { itemAt, pageItemsOf } from './binder/page-items.ts';
 import DocsBinder from './components/DocsBinder.vue';
 import SearchEmpty from './components/SearchEmpty.vue';

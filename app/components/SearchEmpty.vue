@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import MagicError from '@magicians/ui/app/components/MagicError.vue';
-import type { MagicErrorBody } from '@magicians/ui/app/components/MagicError.vue';
+import MagicError from '@magicians/ui/app/shell/MagicError.vue';
+import type { MagicErrorBody } from '@magicians/ui/app/shell/MagicError.vue';
 
 /**
  * What search shows when it has no result: that the pages to search are on their way, why they

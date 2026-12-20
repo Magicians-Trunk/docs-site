@@ -8,7 +8,7 @@ import { readDocument } from './server/utils/read.ts';
 import type { DocsConfig } from './shared/docs.ts';
 
 /** The shared layer's Tailwind, which the docs layer's stylesheet takes in, so it builds once. */
-const UI_CSS = createRequire(import.meta.url).resolve('@magicians/ui/app/assets/css/main.css');
+const UI_CSS = createRequire(import.meta.url).resolve('@magicians/ui/app/theme/main.css');
 
 /** The site's books, as its config names them, once Nuxt has read it. */
 let docs: DocsConfig | undefined;
