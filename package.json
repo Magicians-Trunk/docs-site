@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.139",
-    "@magicians/ui": "^0.1.0",
+    "@magicians/ui": "^0.2.0",
     "@nuxt/ui": "^4.13.1",
     "h3": "^1.15.11",
     "hast-util-sanitize": "^5.0.2",
