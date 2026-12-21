@@ -2,7 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
 import App from '../app/app.vue';
 import { pageReading, searchFiles, siteMap } from '../server/utils/site-pages.ts';
 import type { Site } from '../server/utils/site.ts';
-import { SEARCH_FILE } from '../shared/docs.ts';
+import { leadsToServed, SEARCH_FILE } from '../shared/docs.ts';
 
 /** The site's three routes, as its Nitro server serves them, from `site`. */
 export function serve(site: Site): void {
@@ -43,7 +43,8 @@ async function open(route: string): Promise<void> {
  * Every page of `site`, as a reader reaches it: from the first page, the crawl follows each link on
  * each page, and renders every page whole, frame and all. The app mounts once, and each page opens
  * in it as a followed link opens it. A link to the site leads nowhere unless the site has its page,
- * and, when it names a heading, the page shows that heading.
+ * and, when it names a heading, the page shows that heading. A link to a path that the site serves
+ * and that is no page leads there.
  */
 export async function crawl(site: Site): Promise<Crawl> {
   serve(site);
@@ -62,7 +63,7 @@ export async function crawl(site: Site): Promise<Crawl> {
     ids.set(route, new Set(app.findAll('[id]').map((each) => each.attributes('id')!)));
     for (const link of app.findAll('a[href]')) {
       const href = link.attributes('href')!;
-      if (/^[a-z][a-z\d+.-]*:/i.test(href) || href === '#') {
+      if (leadsToServed(site.served, href) || /^[a-z][a-z\d+.-]*:/i.test(href) || href === '#') {
         continue;
       }
       links.push([route, href]);

@@ -19,6 +19,13 @@ export interface Book {
 export interface DocsConfig {
   origin: string;
   books: Record<string, Book>;
+  /**
+   * What the site serves that is no page of it, such as the static build of an app: each folder of
+   * files, by the path that its files are under. The path starts and ends with a slash, since the
+   * relative links of the folder's `index.html` resolve from there. A relative folder resolves from
+   * the working directory, as a book's `root` does.
+   */
+  served?: Record<`/${string}/`, string>;
   /** Where the site's app is released. A site without this setting lists no releases. */
   releases?: ReleasesConfig;
 }
@@ -74,9 +81,18 @@ export interface TocLink {
 export interface SiteMap {
   title: string;
   navigation: NavItem[];
+  /** The paths that the site serves and that are no page, on a site that names any. */
+  served?: string[];
   /** The path of the page that the releases follow, on a site that lists them. */
   releases?: string;
 }
+
+/**
+ * Whether `href`, a link on the site, leads to one of the `served` paths, which the site serves and
+ * which are no page. The link has the path's slash at its end, and can add a query or an anchor.
+ */
+export const leadsToServed = (served: string[] | undefined, href: string): boolean =>
+  served?.includes(href.replace(/[?#].*$/, '')) ?? false;
 
 /** One page: its title, its HTML, its headings, and the pages before and after it. */
 export interface PageReading {

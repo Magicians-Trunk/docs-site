@@ -4,6 +4,7 @@ import { withoutTrailingSlash } from 'ufo';
 import { createError, navigateTo, useFetch, useHead, useRoute } from '#imports';
 import UContentSurround from '@nuxt/ui/components/content/ContentSurround.vue';
 import USeparator from '@nuxt/ui/components/Separator.vue';
+import { leadsToServed } from '../../shared/docs.ts';
 import type { NavItem, PageReading } from '../../shared/docs.ts';
 import DocsReleases from '../components/DocsReleases.vue';
 import { useShownHeadings } from '../composables/useShownHeadings.ts';
@@ -50,11 +51,17 @@ if (after) {
 // A link to one of its headings opens the page at that heading.
 onMounted(() => route.hash && showHeading(route.hash));
 
-/** Opens a link to the site's own page in place. Any other link opens as links do. */
+/**
+ * Opens a link to the site's own page in place. Any other link opens as links do, and so does one
+ * to a path that the site serves and that is no page.
+ */
 function follow(event: MouseEvent) {
   const link = event.composedPath().find((each) => each instanceof HTMLAnchorElement);
   const href = link?.getAttribute('href');
   if (!href?.startsWith('/') || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  if (leadsToServed(site.served, href)) {
     return;
   }
   event.preventDefault();

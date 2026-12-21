@@ -60,12 +60,13 @@ function searchFilesOf(page: Page): SearchFile[] {
 }
 
 /**
- * What every page shows of the site, with the page that its releases follow, on a site that lists
- * them.
+ * What every page shows of the site, with the paths it serves that are no page, when it names any,
+ * and the page that its releases follow, on a site that lists them.
  */
 export const siteMap = (site: Site, releases?: string): SiteMap => ({
   title: site.title,
   navigation: site.navigation,
+  ...(site.served.length === 0 ? {} : { served: site.served }),
   ...(releases === undefined ? {} : { releases }),
 });
 

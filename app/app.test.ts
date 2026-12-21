@@ -35,6 +35,7 @@ const FILES: Record<string, string> = {
     '# Step',
     '## Do it',
     'Go [home](../README.md), [down](#do-it), [nowhere](#nope) or [far](https://example.com).',
+    'Run [a demo](https://docs.test/demo/).',
   ].join('\n\n'),
   '/book/last.md': '# Last\n\nThe end.',
 };
@@ -43,6 +44,7 @@ const site = buildSite(
   {
     origin: 'https://docs.test',
     books: { '': { root: '/book', entries: ['README.md'], split: false } },
+    served: { '/demo/': '/built' },
   },
   (file) => FILES[file],
 );
@@ -494,6 +496,8 @@ describe('a page', () => {
     expect(click('article a[href="https://example.com"]')).toBe(false);
     expect(click('article a[href="/"]', { metaKey: true })).toBe(false);
     expect(click('article p')).toBe(false);
+    // The site serves this path, and it is no page, so the browser loads it.
+    expect(click('article a[href="/demo/"]')).toBe(false);
     const router = useRouter();
     const arrived = new Promise<string>((resolve) => {
       const off = router.afterEach((to) => {
@@ -564,6 +568,8 @@ describe('a crawl of the site', () => {
     const result = await crawl(site);
     expect(result.reached.toSorted()).toEqual(['/', '/guide/step', '/last']);
     expect(result.broken).toEqual(['/guide/step -> #nope']);
+    const unserved = { ...site, served: [] };
+    expect((await crawl(unserved)).broken).toContain('/guide/step -> /demo/');
     const misled = { ...site, resolve: () => '/missing' };
     expect((await crawl(misled)).broken).toContain('/ -> /missing');
   });

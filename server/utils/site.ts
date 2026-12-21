@@ -1,6 +1,7 @@
 import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 import type { Root, RootContent } from 'mdast';
 import { withoutTrailingSlash } from 'ufo';
+import { leadsToServed } from '../../shared/docs.ts';
 import type { Book, DocsConfig, NavItem } from '../../shared/docs.ts';
 import { anchor, linksOf, parse, textOf } from './markdown.ts';
 import type { Anchor } from './markdown.ts';
@@ -55,6 +56,8 @@ export interface Site {
   title: string;
   pages: Page[];
   navigation: NavItem[];
+  /** The paths that the site serves and that are no page. */
+  served: string[];
   /** Every page's link as it resolves, or `null` where it names nothing on the site. */
   resolve: (page: Page, url: string) => string | null;
   dead: DeadLink[];
@@ -303,12 +306,28 @@ interface Lead {
 }
 
 /**
+ * The path on the site that `url` names, as it is written, when it is one of the `served` paths. It
+ * keeps the slash at its end, and the query and the anchor, which the files there read.
+ */
+function servedAt(served: string[], origin: string, url: string): string | undefined {
+  const address = url.startsWith(`${origin}/`) ? url.slice(origin.length) : url;
+  return leadsToServed(served, address) ? address : undefined;
+}
+
+/**
  * The site the books make: every page, its navigation, and where each link on a page leads. A
  * link to the site's own address, or to a compiled document, leads to that page, at the heading
- * it names. A heading of the same document may be on another of its pages.
+ * it names. A heading of the same document may be on another of its pages. A link to a path that
+ * the site serves leads there. A relative `root` of a book resolves from the working directory.
  */
-export function buildSite({ origin, books: byPath }: DocsConfig, read: Read): Site {
-  const books = Object.entries(byPath).map(([route, book]) => ({ ...book, route }));
+export function buildSite(config: DocsConfig, read: Read): Site {
+  const { origin, books: byPath } = config;
+  const served = Object.keys(config.served ?? {});
+  const books = Object.entries(byPath).map(([route, book]) => ({
+    ...book,
+    root: resolve(book.root),
+    route,
+  }));
   const documents = books.map((book) =>
     documentsOf(book, read).map((found) => pagesOf(book, found)),
   );
@@ -332,6 +351,10 @@ export function buildSite({ origin, books: byPath }: DocsConfig, read: Read): Si
   };
 
   const lead = (page: Page, url: string): Lead => {
+    const files = servedAt(served, origin, url);
+    if (files) {
+      return { link: files };
+    }
     const [path, id] = split(url);
     if (SCHEME.test(path) && path !== origin && !path.startsWith(`${origin}/`)) {
       return { link: url };
@@ -367,6 +390,7 @@ export function buildSite({ origin, books: byPath }: DocsConfig, read: Read): Si
     title: pages[0]?.title ?? '',
     pages,
     navigation,
+    served,
     resolve: (page, url) => lead(page, url).link,
     dead,
   };

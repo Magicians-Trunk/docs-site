@@ -1,12 +1,73 @@
+import { join, posix, resolve } from 'node:path';
+import { withoutTrailingSlash } from 'ufo';
 import { SEARCH_FILE } from '../../shared/docs.ts';
 import type { DocsConfig } from '../../shared/docs.ts';
 import { buildSite, deadLinksError } from './site.ts';
-import type { Read } from './site.ts';
+import type { Read, Site } from './site.ts';
+
+/**
+ * Files that Nitro serves: their path on the site, and the folder that holds them.
+ *
+ * @public
+ */
+export interface ServedAsset {
+  baseURL: string;
+  dir: string;
+}
+
+/**
+ * The files that the site serves and that are no page, as Nitro's `publicAssets` names them. A
+ * relative folder resolves from the working directory, as a book's `root` does. Nitro resolves one
+ * from the site's `server` folder, so each folder here is absolute.
+ */
+export function servedAssets(config: DocsConfig | undefined): ServedAsset[] {
+  return Object.entries(config?.served ?? {}).map(([baseURL, folder]) => ({
+    baseURL,
+    dir: resolve(folder),
+  }));
+}
+
+/** Where the site's own files are: its data and search's file, its scripts and styles, and its fonts. */
+const OWN = ['/api/docs/', '/_nuxt/', '/_fonts/'];
+
+/**
+ * Why `nuxt generate` stops on what the site serves: a path that can leave the site's folder, one
+ * over the site's own files or under them, a page of the site at a served path, or under it, or a
+ * folder with no `index.html` to open there.
+ */
+function servedError(config: DocsConfig, site: Site, read: Read): Error | undefined {
+  for (const { baseURL: path, dir: folder } of servedAssets(config)) {
+    if (posix.normalize(path) !== path) {
+      return new Error(
+        `The site serves ${path}, which has an empty, "." or ".." part. Name each folder of the path.`,
+      );
+    }
+    const own = OWN.find((each) => each.startsWith(path) || path.startsWith(each));
+    if (own) {
+      return new Error(
+        `The site serves ${path}, and its own files are at ${own}. Serve the files at another path.`,
+      );
+    }
+    const page = site.pages.find(({ route }) => `${withoutTrailingSlash(route)}/`.startsWith(path));
+    if (page) {
+      return new Error(
+        `The site serves ${path}, and its page "${page.title}" is there too, at ${page.route}. Serve the files at another path, or rename the page.`,
+      );
+    }
+    if (read(join(folder, 'index.html')) === undefined) {
+      return new Error(
+        `The site serves ${path} from ${folder}, which has no index.html. Build its files first.`,
+      );
+    }
+  }
+  return undefined;
+}
 
 /**
  * Adds search's file to the routes `nuxt generate` starts from, since no link names it. It throws
  * before any page is written when the site names no books, when a link on the site leads to no
- * page or heading, or when the releases follow a page the site does not have.
+ * page or heading, when it can't serve files at a path that the site names, or when the releases
+ * follow a page the site does not have.
  */
 export function prerenderRoutes(
   config: DocsConfig | undefined,
@@ -17,7 +78,7 @@ export function prerenderRoutes(
     throw new Error('The site names no books: its nuxt.config.ts sets no runtimeConfig.docs.');
   }
   const site = buildSite(config, read);
-  const error = deadLinksError(site);
+  const error = deadLinksError(site) ?? servedError(config, site, read);
   if (error) {
     throw error;
   }

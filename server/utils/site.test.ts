@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import type { DocsConfig } from '../../shared/docs.ts';
 import { buildSite, deadLinksError, inOrder } from './site.ts';
@@ -232,9 +233,82 @@ describe('a link on a page', () => {
   });
 });
 
+/** A site that serves `/built` at `/app/demo/`, with one page, which links `url`. */
+const linked = (url: string) =>
+  buildSite(
+    {
+      origin: 'https://docs.test',
+      books: { '': { root: '/book', entries: ['README.md'], split: false } },
+      served: { '/app/demo/': '/built' },
+    },
+    (file) => (file === '/book/README.md' ? `# Home\n\n[demo](${url})` : undefined),
+  );
+/** Where the link `url` of that page leads, and why it is dead, when it is. */
+function leads(url: string) {
+  const { pages, resolve, dead } = linked(url);
+  return { link: resolve(pages[0]!, url), dead: dead.map((each) => each.reason) };
+}
+
+describe('a book whose root is relative', () => {
+  it('starts in the working directory, and keeps the links and the navigation of its pages', () => {
+    const files = new Map([
+      [path.resolve('../book/README.md'), '# Home\n\n[Part](guide/part.md)'],
+      [path.resolve('../book/guide/part.md'), '# Part\n\n[Home](../README.md)'],
+    ]);
+    const { navigation, dead } = buildSite(
+      {
+        origin: 'https://docs.test',
+        books: { '': { root: '../book', entries: ['README.md'], split: false } },
+      },
+      (file) => files.get(path.resolve(file)),
+    );
+    expect(dead).toEqual([]);
+    expect(navigation).toEqual([
+      { title: 'Home', path: '/', children: [{ title: 'Part', path: '/guide/part' }] },
+    ]);
+  });
+});
+
+describe('a link to a path that the site serves and that is no page', () => {
+  it('leads there as written, with its slash, its query and its anchor', () => {
+    expect(leads('/app/demo/')).toEqual({ link: '/app/demo/', dead: [] });
+    expect(leads('https://docs.test/app/demo/')).toEqual({ link: '/app/demo/', dead: [] });
+    expect(leads('https://docs.test/app/demo/?path=/story/a--b#top')).toEqual({
+      link: '/app/demo/?path=/story/a--b#top',
+      dead: [],
+    });
+  });
+
+  it('is dead without its slash, or at a path that nobody named', () => {
+    for (const url of ['/app/demo', '/app/demo/other', '/app/', 'https://docs.test/app/demos/']) {
+      expect(leads(url)).toEqual({ link: null, dead: ['no page'] });
+    }
+  });
+
+  it('elsewhere is left as written, even at a path that the site serves', () => {
+    const url = 'https://example.com/app/demo/';
+    expect(leads(url)).toEqual({ link: url, dead: [] });
+  });
+
+  it('adds no page and no row to the navigation', () => {
+    const { pages, navigation } = linked('/app/demo/');
+    expect(pages.map((each) => each.route)).toEqual(['/']);
+    expect(navigation).toEqual([{ title: 'Home', path: '/' }]);
+  });
+});
+
 describe('what every page shows of the site', () => {
   it('is its name and navigation, with nothing for search', () => {
     expect(siteMap(site)).toEqual({ title: 'Home', navigation: site.navigation });
+  });
+
+  it('names the paths it serves that are no page, when there are any', () => {
+    const serving = buildSite({ ...CONFIG, served: { '/app/demo/': '/built' } }, read);
+    expect(siteMap(serving)).toEqual({
+      title: 'Home',
+      navigation: serving.navigation,
+      served: ['/app/demo/'],
+    });
   });
 
   it('names the page its releases follow, when the site lists them', () => {

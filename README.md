@@ -62,6 +62,11 @@ A site that ships an app can list the app's releases, with `releases` beside `bo
 * `cask` - the Homebrew cask that installs the app, when there is one.
 
 `nuxt generate` reads the releases from GitHub, so the site shows each new release once it is made again. It stops when GitHub does not list them, and when `page` is no page of the site.
+A site can serve files that are no page of it, such as the static build of an app. Name them with `served` beside `books` in `runtimeConfig.docs`. Each key is the path of the files on the site, and its value is the folder that holds them:
+```
+served: { '/app/demo/': '/path/to/the/build' },
+```
+The path starts and ends with a slash. A relative folder resolves from the folder that the command runs in, as a book's `root` does. A link to it opens the folder's `index.html` as a full page load. The link keeps the slash, and can add a query or an anchor. The navigation and search leave the path out. `nuxt generate` stops when the folder has no `index.html`, and when a page of the site is at the path or under it. It also stops when the path has an empty, `.` or `..` part, and when the site's own files are there, such as at `/api/`. A link to any other path that is no page still stops it.
 
 ## How the pages show
 

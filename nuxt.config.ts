@@ -2,8 +2,9 @@ import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { useNuxt } from 'nuxt/kit';
 import type { Nuxt, NuxtHooks } from 'nuxt/schema';
-import { prerenderRoutes } from './server/utils/generate.ts';
+import { prerenderRoutes, servedAssets } from './server/utils/generate.ts';
 import { readDocument } from './server/utils/read.ts';
 import type { DocsConfig } from './shared/docs.ts';
 
@@ -49,6 +50,15 @@ function reloadOnSavedDocument(
   });
 }
 
+/**
+ * The site serves each folder of files that its config names, at the path that it names it by. Nuxt
+ * makes its server before it is ready, so this reads the config itself.
+ */
+function serveFolders(config: Parameters<NuxtHooks['nitro:config']>[0]): void {
+  const assets = servedAssets(useNuxt().options.runtimeConfig.docs);
+  config.publicAssets = [...(config.publicAssets ?? []), ...assets];
+}
+
 /** `nuxt generate` writes search's file with the pages, once every link leads somewhere. */
 function generateSite(...[nitro]: Parameters<NuxtHooks['nitro:init']>): void {
   nitro.hooks.hook('prerender:routes', (routes) => prerenderRoutes(docs, routes, readDocument));
@@ -73,6 +83,7 @@ export default defineNuxtConfig({
   hooks: {
     ready: takeConfig,
     'vite:serverCreated': reloadOnSavedDocument,
+    'nitro:config': serveFolders,
     'nitro:init': generateSite,
   },
   // Light or dark as the reader's system is, until they choose.
