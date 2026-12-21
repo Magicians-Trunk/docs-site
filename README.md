@@ -3,7 +3,7 @@ A Nuxt layer that makes a docs site from compiled Markdown. It reads the pages w
 The layer extends [@magicians/ui](https://github.com/Magicians-Trunk/ui), so the site has The Magicians Trunk's look.
 
 ## Install @magicians/docs-site
-The package is not on npm. It installs from its public Git repository, [Magicians-Trunk/docs-site](https://github.com/Magicians-Trunk/docs-site). The layer installs [@magicians/ui](https://magicianstrunk.org/ui) from npm. Two dependencies of @magicians/ui, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
+The layer installs [@magicians/ui](https://magicianstrunk.org/ui) with it. Two dependencies of @magicians/ui, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
 First, allow the two builds. Add these lines to the `pnpm-workspace.yaml` in your project's root, and make the file if your project has none:
 ```
 allowBuilds:
@@ -12,7 +12,7 @@ allowBuilds:
 ```
 Then install the package:
 ```
-pnpm add github:Magicians-Trunk/docs-site
+pnpm add @magicians/docs-site
 ```
 Your site also needs `nuxt` and `vue`.
 
