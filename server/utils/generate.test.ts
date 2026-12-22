@@ -124,9 +124,12 @@ describe('nuxt generate', () => {
     expect(servingAt('/app/..demo/')).not.toThrow();
   });
 
-  it('stops when the site names no books', () => {
+  it('stops when the site names no books, and says which setting is missing or empty', () => {
     expect(() => prerenderRoutes(undefined, new Set(), () => '# Home')).toThrow(
-      'The site names no books',
+      'The site names no books: its nuxt.config.ts sets no runtimeConfig.docs.',
+    );
+    expect(() => prerenderRoutes({ ...CONFIG, books: {} }, new Set(), () => '# Home')).toThrow(
+      'The site names no books: runtimeConfig.docs.books is empty in its nuxt.config.ts.',
     );
   });
 });

@@ -77,6 +77,11 @@ export function prerenderRoutes(
   if (!config) {
     throw new Error('The site names no books: its nuxt.config.ts sets no runtimeConfig.docs.');
   }
+  if (Object.keys(config.books).length === 0) {
+    throw new Error(
+      'The site names no books: runtimeConfig.docs.books is empty in its nuxt.config.ts.',
+    );
+  }
   const site = buildSite(config, read);
   const error = deadLinksError(site) ?? servedError(config, site, read);
   if (error) {
