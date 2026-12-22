@@ -1,13 +1,23 @@
+import { fileURLToPath } from 'node:url';
 import type { DocsConfig } from '../shared/docs.ts';
+
+/** The one book of the host, of made-up pages, so its build renders pages and checks their links. */
+const docs: DocsConfig = {
+  origin: 'https://docs.test',
+  books: {
+    '': {
+      root: fileURLToPath(new URL('./book', import.meta.url)),
+      entries: ['README.md'],
+      split: false,
+    },
+  },
+};
 
 /** Test and build host for the layer. Dev-only modules live here, so the sites never inherit them. */
 export default defineNuxtConfig({
   extends: ['..'],
   modules: ['@nuxt/test-utils/module'],
-  // A site names its books here. The layer's tests serve theirs, so this host has none.
-  runtimeConfig: { docs: { origin: 'https://docs.test', books: {} } satisfies DocsConfig },
-  // With no books, the top of the site is no page, so the build prerenders only search's file.
-  routeRules: { '/': { prerender: false } },
+  runtimeConfig: { docs },
   typescript: {
     // The crawl the sites' tests run mounts the app, so it type-checks with the app.
     tsConfig: { include: ['../../testing/**/*'] },

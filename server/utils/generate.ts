@@ -63,6 +63,9 @@ function servedError(config: DocsConfig, site: Site, read: Read): Error | undefi
   return undefined;
 }
 
+/** A site's config as Nuxt loads it, with no typecheck, so `books` can be missing. */
+type LoadedConfig = Omit<DocsConfig, 'books'> & Partial<Pick<DocsConfig, 'books'>>;
+
 /**
  * Adds search's file to the routes `nuxt generate` starts from, since no link names it. It throws
  * before any page is written when the site names no books, when a link on the site leads to no
@@ -70,13 +73,22 @@ function servedError(config: DocsConfig, site: Site, read: Read): Error | undefi
  * follow a page the site does not have.
  */
 export function prerenderRoutes(
-  config: DocsConfig | undefined,
+  loaded: LoadedConfig | undefined,
   routes: Set<string>,
   read: Read,
 ): void {
-  if (!config) {
-    throw new Error('The site names no books: its nuxt.config.ts sets no runtimeConfig.docs.');
+  if (!loaded) {
+    throw new Error(
+      'The site names no books: its nuxt.config.ts sets no runtimeConfig.docs. Set runtimeConfig.docs, with its origin and books.',
+    );
   }
+  const { books = {} } = loaded;
+  if (Object.keys(books).length === 0) {
+    throw new Error(
+      'The site names no books: runtimeConfig.docs.books is empty in its nuxt.config.ts. Name a book in runtimeConfig.docs.books, by the path that its pages are under. See the README of @magicians/docs-site.',
+    );
+  }
+  const config = { ...loaded, books };
   const site = buildSite(config, read);
   const error = deadLinksError(site) ?? servedError(config, site, read);
   if (error) {
