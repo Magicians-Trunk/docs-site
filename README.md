@@ -45,8 +45,8 @@ export default defineNuxtConfig({
 });
 ```
 
-1. Run `nuxt dev` to see the site. A page reloads when you save its file.
-2. Run `nuxt generate` to make the site for a static host. It writes every page that the navigation links, and the one file that search loads. When a link on the site leads to no page or heading, it writes nothing, and names each such link and its page. When `books` is empty, or the site sets no `runtimeConfig.docs`, it writes nothing, and says which.
+3. Run `nuxt dev` to see the site. A page reloads when you save its file.
+4. Run `nuxt generate` to make the site for a static host. It writes every page that the navigation links, and the one file that search loads. When a link on the site leads to no page or heading, it writes nothing, and names each such link and its page. When `books` is empty, or the site sets no `runtimeConfig.docs`, it writes nothing, and says which.
 
 A site imports each module of the layer by its path, such as [`DocsConfig`](https://magicianstrunk.org/docs-site/reference/api/shared/docs/interfaces/DocsConfig) from `@magicians/docs-site/shared/docs.ts`. The [reference](https://magicianstrunk.org/docs-site/reference/api) gives each module, from its TSDoc.
 Each key of `books` is the path that the book's pages are under on the site. An empty key puts the book at the top of the site. Each book has these settings:
