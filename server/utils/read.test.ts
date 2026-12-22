@@ -15,6 +15,10 @@ describe('a document on the disk', () => {
     expect(readDocument(join(folder, 'absent.md'))).toBeUndefined();
   });
 
+  it('stops on any other error, so no page is left out for it', () => {
+    expect(() => readDocument(folder)).toThrow('EISDIR');
+  });
+
   it('makes the site as it is now', () => {
     const site = siteNow({
       origin: 'https://docs.test',
