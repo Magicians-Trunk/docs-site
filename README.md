@@ -80,7 +80,7 @@ The path starts and ends with a slash. A relative folder resolves from the folde
 
 ## How the pages show
 
-* Paths - a page's path on the site is its path in the book, with no `.md`. A `README.md` stands for its folder.
+* Paths - a page's path on the site is its path in the book, with no `.md`. It keeps the case of its file, so `GUIDE.md` is at `/GUIDE`. A `README.md` stands for its folder.
 * Addresses - each page opens by its own address on a static host, with or without a slash at its end.
 * Frame - each page shows in the reader frame that GrimSpec's Help shows its pages in (see: @magicians/ui, MagiciansReader). The title bar holds the site's name, which links to the first page, search, and the light or dark switch. On this page is a panel beside the page, and lists its headings.
 * Search - search finds each page, and each heading on a page. It loads what it looks through once, the first time the reader opens it, so no page carries it. When the load fails, search says so, and the next open tries again.
