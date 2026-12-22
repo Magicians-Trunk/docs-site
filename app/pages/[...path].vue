@@ -23,10 +23,15 @@ import { showHeading } from '../utils/heading.ts';
 const route = useRoute();
 const path = withoutTrailingSlash(route.path);
 const site = (await useSiteMap()).data.value!;
-const { data: page } = await useFetch<PageReading>('/api/docs/page', {
+const { data: page, error } = await useFetch<PageReading>('/api/docs/page', {
   query: { path },
   key: `docs-page-${path}`,
 });
+// A page that the server could not read is no page that the site has not got.
+if (error.value && error.value.statusCode !== 404) {
+  const { statusCode, statusMessage } = error.value;
+  throw createError({ statusCode, statusMessage, fatal: true });
+}
 if (!page.value) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true });
 }

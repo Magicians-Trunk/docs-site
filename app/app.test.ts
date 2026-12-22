@@ -538,6 +538,15 @@ describe('a page', () => {
     expect(useError().value).toMatchObject({ statusCode: 404 });
     await clearError();
   });
+
+  it('that the server could not read fails with that error, not as not found', async () => {
+    serve(site);
+    const failed = registerEndpoint('/api/docs/page', () => new Response(null, { status: 500 }));
+    mounted.push(await mountSuspended(App, { route: '/last', attachTo: document.body }));
+    failed();
+    expect(useError().value).toMatchObject({ statusCode: 500 });
+    await clearError();
+  });
 });
 
 describe('the error page', () => {
