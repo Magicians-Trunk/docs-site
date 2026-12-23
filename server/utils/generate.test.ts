@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { SEARCH_FILE } from '../../shared/docs.ts';
 import type { DocsConfig } from '../../shared/docs.ts';
-import { prerenderRoutes, servedAssets } from './generate.ts';
+import { noRootPageError, prerenderRoutes, servedAssets } from './generate.ts';
 
 const CONFIG: DocsConfig = {
   origin: 'https://docs.test',
@@ -37,6 +37,10 @@ const serving = (readme: string, paths: string[]) => () =>
 const servingAt = (path: `/${string}/`) => () =>
   prerenderRoutes({ ...CONFIG, served: { [path]: '/built' } }, new Set(), () => '# Home');
 
+/** The error of a route that `nuxt generate` could not write, as Nitro gives it. */
+const failed = (statusCode: number) =>
+  Object.assign(new Error('Failed'), { statusCode, statusMessage: 'Failed' });
+
 describe('the files that Nitro serves', () => {
   it('are each folder that the site names, at its path', () => {
     const served = { '/app/demo/': '/built', '/other/': '/more' } as const;
@@ -66,6 +70,31 @@ describe('the files that Nitro serves', () => {
 describe('nuxt generate', () => {
   it('writes search’s file with the pages, when every link leads somewhere', () => {
     expect(generated('# Home\n\n## Part\n\nSee [the part](#part).')).toEqual(['/', SEARCH_FILE]);
+  });
+
+  it('starts from the first page too, when no book puts a page at /', () => {
+    const books = { '/a guide': CONFIG.books['']! };
+    const routes = new Set(['/']);
+    prerenderRoutes({ ...CONFIG, books }, routes, () => '# Guide');
+    expect([...routes]).toEqual(['/', '/a%20guide', SEARCH_FILE]);
+  });
+
+  it('starts from no page of a site whose entry files are missing', () => {
+    const routes = new Set(['/']);
+    prerenderRoutes(CONFIG, routes, () => undefined);
+    expect([...routes]).toEqual(['/', SEARCH_FILE]);
+  });
+
+  it('stops when no page is at /, and says how to put one there', () => {
+    expect(noRootPageError([{ route: '/', error: failed(404) }])?.message).toBe(
+      "No book puts a page at /, the top of the site. In runtimeConfig.docs.books, give one book the path '', with the README.md of its root in its entries. Or set a route rule for / that redirects to a page of the site.",
+    );
+  });
+
+  it('leaves each other failed page, and another error at /, to Nuxt', () => {
+    expect(noRootPageError([])).toBeUndefined();
+    expect(noRootPageError([{ route: '/guide', error: failed(404) }])).toBeUndefined();
+    expect(noRootPageError([{ route: '/', error: failed(500) }])).toBeUndefined();
   });
 
   it('stops on a link that leads nowhere, and names it', () => {

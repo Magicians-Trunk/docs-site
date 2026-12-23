@@ -2,9 +2,10 @@ import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { NitroHooks } from 'nitropack/types';
 import { useNuxt } from 'nuxt/kit';
 import type { Nuxt, NuxtHooks } from 'nuxt/schema';
-import { prerenderRoutes, servedAssets } from './server/utils/generate.ts';
+import { noRootPageError, prerenderRoutes, servedAssets } from './server/utils/generate.ts';
 import { readDocument } from './server/utils/read.ts';
 import type { DocsConfig } from './shared/docs.ts';
 
@@ -59,9 +60,18 @@ function serveFolders(config: Parameters<NuxtHooks['nitro:config']>[0]): void {
   config.publicAssets = [...(config.publicAssets ?? []), ...assets];
 }
 
+/** `nuxt generate` stops on a site with no page at `/`, before Nuxt's own error, which names no cause. */
+function stopWithNoRootPage({ failedRoutes }: Parameters<NitroHooks['prerender:done']>[0]): void {
+  const error = noRootPageError(failedRoutes);
+  if (error) {
+    throw error;
+  }
+}
+
 /** `nuxt generate` writes search's file with the pages, once every link leads somewhere. */
 function generateSite(...[nitro]: Parameters<NuxtHooks['nitro:init']>): void {
   nitro.hooks.hook('prerender:routes', (routes) => prerenderRoutes(docs, routes, readDocument));
+  nitro.hooks.hook('prerender:done', stopWithNoRootPage);
 }
 
 /**

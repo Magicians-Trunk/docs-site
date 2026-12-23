@@ -1,4 +1,5 @@
 import { join, posix, resolve } from 'node:path';
+import type { PrerenderRoute } from 'nitropack/types';
 import { withoutTrailingSlash } from 'ufo';
 import { SEARCH_FILE } from '../../shared/docs.ts';
 import type { DocsConfig } from '../../shared/docs.ts';
@@ -67,7 +68,8 @@ function servedError(config: DocsConfig, site: Site, read: Read): Error | undefi
 type LoadedConfig = Omit<DocsConfig, 'books'> & Partial<Pick<DocsConfig, 'books'>>;
 
 /**
- * Adds search's file to the routes `nuxt generate` starts from, since no link names it. It throws
+ * Adds search's file to the routes `nuxt generate` starts from, since no link names it. It adds the
+ * first page too when no page is at `/`, since a redirect there holds no link to crawl. It throws
  * before any page is written when the site names no books, when a link on the site leads to no
  * page or heading, when it can't serve files at a path that the site names, or when the releases
  * follow a page the site does not have.
@@ -100,5 +102,26 @@ export function prerenderRoutes(
       `The releases follow ${releases}, which is no page of the site. Set releases.page to the path of one of its pages.`,
     );
   }
+  const [first] = site.pages;
+  if (first && !site.pages.some((page) => page.route === '/')) {
+    routes.add(encodeURI(first.route));
+  }
   routes.add(SEARCH_FILE);
+}
+
+/** The status of a path that has no page. */
+const NOT_FOUND = 404;
+
+/**
+ * Why `nuxt generate` stops on a site with no page at `/`, from the routes that failed. It reads what
+ * the build found there, since a route rule or a page of the site's own can answer `/` too.
+ */
+export function noRootPageError(
+  failed: readonly Pick<PrerenderRoute, 'route' | 'error'>[],
+): Error | undefined {
+  return failed.some(({ route, error }) => route === '/' && error?.statusCode === NOT_FOUND)
+    ? new Error(
+        "No book puts a page at /, the top of the site. In runtimeConfig.docs.books, give one book the path '', with the README.md of its root in its entries. Or set a route rule for / that redirects to a page of the site.",
+      )
+    : undefined;
 }
