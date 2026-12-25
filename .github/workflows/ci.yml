@@ -50,6 +50,10 @@ jobs:
       - name: knip
         if: matrix.stage == 'lint'
         run: vp run knip
+      # Fails on a type that the reference names and leaves out, and on an export with no TSDoc.
+      - name: Reference
+        if: matrix.stage == 'lint'
+        run: vp run docs:reference
 
   secrets:
     name: Secret scan

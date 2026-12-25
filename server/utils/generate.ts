@@ -65,7 +65,7 @@ function servedError(config: DocsConfig, site: Site, read: Read): Error | undefi
 }
 
 /** A site's config as Nuxt loads it, with no typecheck, so `books` can be missing. */
-type LoadedConfig = Omit<DocsConfig, 'books'> & Partial<Pick<DocsConfig, 'books'>>;
+export type LoadedConfig = Omit<DocsConfig, 'books'> & Partial<Pick<DocsConfig, 'books'>>;
 
 /**
  * Adds search's file to the routes `nuxt generate` starts from, since no link names it. On a
