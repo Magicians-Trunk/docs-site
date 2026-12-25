@@ -98,7 +98,7 @@ To run the tests, run this command. The tests need 100% coverage.
 ```
 vp run test
 ```
-To build the layer in its test host, as a site builds it, run the command below. The host has one book of made-up pages, so the build renders them and checks their links.
+To build the layer in its test host, as a site builds it, run this command:
 ```
 vp run build
 ```
