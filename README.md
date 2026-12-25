@@ -1,22 +1,29 @@
 # @magicians/docs-site
+
 A Nuxt layer that makes a docs site from compiled Markdown. It reads the pages where a compile writes them, and never copies them. Each page shows in the reader frame of GrimSpec's Help, with the site's search, the site's pages in Pages, and the page's headings in On this page. Links to the pages before and after it end the page. grimspec.com and magicianstrunk.org use it.
 The layer extends [@magicians/ui](https://github.com/Magicians-Trunk/ui), so the site has The Magicians Trunk's look.
 
 ## Install @magicians/docs-site
+
 The layer installs [@magicians/ui](https://magicianstrunk.org/ui) with it. Two dependencies of @magicians/ui, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
 First, allow the two builds. Add these lines to the `pnpm-workspace.yaml` in your project's root, and make the file if your project has none:
+
 ```
 allowBuilds:
   esbuild: true
   vue-demi: true
 ```
+
 Then install the package:
+
 ```
 pnpm add @magicians/docs-site
 ```
+
 Your site also needs `nuxt` and `vue`.
 
 ## Concepts
+
 This page uses these terms:
 
 * Book - a set of compiled pages. A book starts from its entry files, and takes in each page that they link in their own folder and below. Its pages come in the order of the compile.
@@ -62,15 +69,18 @@ A site that ships an app can list the app's releases, with `releases` beside `bo
 * `cask` - the Homebrew cask that installs the app, when there is one.
 
 `nuxt generate` reads the releases from GitHub, so the site shows each new release once it is made again. It stops when GitHub does not list them, and when `page` is no page of the site.
+
 A site can serve files that are no page of it, such as the static build of an app. Name them with `served` beside `books` in `runtimeConfig.docs`. Each key is the path of the files on the site, and its value is the folder that holds them:
+
 ```
 served: { '/app/demo/': '/path/to/the/build' },
 ```
+
 The path starts and ends with a slash. A relative folder resolves from the folder that the command runs in, as a book's `root` does. A link to it opens the folder's `index.html` as a full page load. The link keeps the slash, and can add a query or an anchor. The navigation and search leave the path out. `nuxt generate` stops when the folder has no `index.html`, and when a page of the site is at the path or under it. It also stops when the path has an empty, `.` or `..` part, and when the site's own files are there, such as at `/api/`. A link to any other path that is no page still stops it.
 
 ## How the pages show
 
-* Paths - a page's path on the site is its path in the book, with no `.md`. A `README.md` stands for its folder.
+* Paths - a page's path on the site is its path in the book, with no `.md`. It keeps the case of its file, so `GUIDE.md` is at `/GUIDE`. A `README.md` stands for its folder.
 * Addresses - each page opens by its own address on a static host, with or without a slash at its end.
 * Frame - each page shows in the reader frame that GrimSpec's Help shows its pages in (see: @magicians/ui, MagiciansReader). The title bar holds the site's name, which links to the first page, search, and the light or dark switch. On this page is a panel beside the page, and lists its headings.
 * Search - search finds each page, and each heading on a page. It loads what it looks through once, the first time the reader opens it, so no page carries it. When the load fails, search says so, and the next open tries again.
@@ -86,27 +96,39 @@ The path starts and ends with a slash. A relative folder resolves from the folde
 * Icons - the icons ship with the pages, so the site fetches nothing from an icon service.
 
 ## Develop @magicians/docs-site
+
 Run each check in the package folder. To lint the code, run this command:
+
 ```
 vp run lint
 ```
+
 To check the types, run this command:
+
 ```
 vp run typecheck
 ```
+
 To run the tests, run this command. The tests need 100% coverage.
+
 ```
 vp run test
 ```
-To build the layer in its test host, as a site builds it, run the command below. The host has one book of made-up pages, so the build renders them and checks their links.
+
+To build the layer in its test host, as a site builds it, run this command:
+
 ```
 vp run build
 ```
+
 To find unused files, exports and dependencies, run this command:
+
 ```
 vp run knip
 ```
+
 To make the reference in the package, run `vp run docs:reference`. It writes the reference from the TSDoc of each module into `docs/reference/api`.
 
 ## License
+
 Apache-2.0. See [LICENSE](https://github.com/Magicians-Trunk/docs-site/blob/main/LICENSE).

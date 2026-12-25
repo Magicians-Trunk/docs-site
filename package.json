@@ -1,6 +1,6 @@
 {
   "name": "@magicians/docs-site",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Magicians-Trunk/docs-site.git"
@@ -62,7 +62,7 @@
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
     "typescript": "6.0.3",
-    "vite-plus": "1.10.0",
+    "vite-plus": "1.11.0",
     "vitest": "5.1.2",
     "vue": "3.5.47",
     "vue-router": "5.7.1",
