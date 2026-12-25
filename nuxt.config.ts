@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useNuxt } from 'nuxt/kit';
 import type { Nuxt, NuxtHooks } from 'nuxt/schema';
-import { prerenderRoutes, servedAssets } from './server/utils/generate.ts';
+import { prerenderRoutes, servedAssets, stopOnNoRootPage } from './server/utils/generate.ts';
 import { readDocument } from './server/utils/read.ts';
 import type { DocsConfig } from './shared/docs.ts';
 
@@ -59,9 +59,17 @@ function serveFolders(config: Parameters<NuxtHooks['nitro:config']>[0]): void {
   config.publicAssets = [...(config.publicAssets ?? []), ...assets];
 }
 
-/** `nuxt generate` writes search's file with the pages, once every link leads somewhere. */
+/**
+ * `nuxt generate` writes search's file with the pages, once every link leads somewhere. It stops on a
+ * site with no page at `/`, before Nuxt's own error, which names no cause.
+ */
 function generateSite(...[nitro]: Parameters<NuxtHooks['nitro:init']>): void {
-  nitro.hooks.hook('prerender:routes', (routes) => prerenderRoutes(docs, routes, readDocument));
+  nitro.hooks.hook('prerender:routes', (routes) =>
+    prerenderRoutes(docs, routes, readDocument, nitro.options.static),
+  );
+  nitro.hooks.hook('prerender:done', ({ failedRoutes }) =>
+    stopOnNoRootPage(nitro.options.prerender.failOnError, docs!.books, failedRoutes, readDocument),
+  );
 }
 
 /**
