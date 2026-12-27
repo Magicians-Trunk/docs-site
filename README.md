@@ -1,11 +1,13 @@
 # @magicians/docs-site
 
 A Nuxt layer that makes a docs site from compiled Markdown. It reads the pages where a compile writes them, and never copies them. Each page shows in the reader frame of GrimSpec's Help, with the site's search, the site's pages in Pages, and the page's headings in On this page. Links to the pages before and after it end the page. grimspec.com and magicianstrunk.org use it.
+
 The layer extends [@magicians/ui](https://github.com/Magicians-Trunk/ui), so the site has The Magicians Trunk's look.
 
 ## Install @magicians/docs-site
 
 The layer installs [@magicians/ui](https://magicianstrunk.org/ui) with it. Two dependencies of @magicians/ui, esbuild and vue-demi, run a build script when they install. pnpm runs a dependency's build script only when your project allows it, and can stop the install otherwise.
+
 First, allow the two builds. Add these lines to the `pnpm-workspace.yaml` in your project's root, and make the file if your project has none:
 
 ```
@@ -56,6 +58,7 @@ export default defineNuxtConfig({
 4. Run `nuxt generate` to make the site for a static host. It writes every page that the navigation links, and the one file that search loads. When a link on the site leads to no page or heading, it writes nothing, and names each such link and its page. When `books` is empty, or the site sets no `runtimeConfig.docs`, it writes nothing, and says which. It leaves out an entry file that is missing. When no page is at `/`, it stops, and says how to put one there, or names the missing entry files of the book at the top of the site. It doesn't stop there when the site sets `nitro.prerender.failOnError` to `false`.
 
 A site imports each module of the layer by its path, such as [`DocsConfig`](https://magicianstrunk.org/docs-site/reference/api/shared/docs/interfaces/DocsConfig) from `@magicians/docs-site/shared/docs.ts`. The [reference](https://magicianstrunk.org/docs-site/reference/api) gives each module, from its TSDoc.
+
 Each key of `books` is the path that the book's pages are under on the site. An empty key puts the book at the top of the site. Each book has these settings:
 
 * `root` - the folder of the book's files. Its relative links resolve inside it.
