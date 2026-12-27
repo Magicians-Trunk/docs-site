@@ -8,6 +8,7 @@ import {
   clearNuxtData,
   clearNuxtState,
   createError,
+  injectHead,
   useColorMode,
   useContentSearch,
   useError,

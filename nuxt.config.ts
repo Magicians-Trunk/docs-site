@@ -1,3 +1,4 @@
+import { defineNuxtConfig } from 'nuxt/config';
 import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';

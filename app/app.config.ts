@@ -1,3 +1,5 @@
+import { defineAppConfig } from '#imports';
+
 /** A focused link's ring: the full primary colour, 2px off its edge, as the shared layer's controls. */
 const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 

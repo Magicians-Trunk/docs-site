@@ -1,3 +1,4 @@
+import { defineNuxtConfig } from 'nuxt/config';
 import { fileURLToPath } from 'node:url';
 import type { DocsConfig } from '../shared/docs.ts';
 

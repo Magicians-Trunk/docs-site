@@ -1,3 +1,4 @@
+import { clearNuxtState } from '#imports';
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import type { NavItem } from '../../shared/docs.ts';

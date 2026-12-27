@@ -1,3 +1,5 @@
+import { useNuxtApp, useRouter } from '#imports';
+import { nextTick } from 'vue';
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
 import App from '../app/app.vue';
 import { pageReading, searchFiles, siteMap } from '../server/utils/site-pages.ts';
