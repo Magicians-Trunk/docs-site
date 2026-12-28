@@ -47,7 +47,7 @@
     "vue": "^3.5.47"
   },
   "devDependencies": {
-    "@magicians/config": "0.1.0",
+    "@magicians/config": "0.2.0",
     "@nuxt/schema": "4.7.1",
     "@nuxt/test-utils": "4.5.0",
     "@types/hast": "3.0.5",
