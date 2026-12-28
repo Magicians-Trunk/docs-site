@@ -1,23 +1,24 @@
 /** The site's navigation as the rows of Pages, GrimSpec's binder tree. */
-import type { NavItem } from '../../shared/docs.ts';
+import type { DocumentedPackage, NavItem } from '../../shared/docs.ts';
 
 /**
  * A link of the navigation as a row of the tree: its path is its id, as no two share one. A row a
  * heading leads links to that heading.
  */
-export type PageItem = Pick<NavItem, 'title' | 'path' | 'heading'> & {
+export type PageItem = Pick<NavItem, 'title' | 'path' | 'heading' | 'package'> & {
   id: string;
   children: PageItem[];
 };
 
 /** The navigation's links as the tree's items. */
 export function pageItemsOf(items: NavItem[]): PageItem[] {
-  return items.map(({ title, path, heading, children = [] }) => ({
+  return items.map(({ title, path, heading, children = [], package: documented }) => ({
     id: path,
     title,
     path,
     heading,
     children: pageItemsOf(children),
+    package: documented,
   }));
 }
 
@@ -45,3 +46,7 @@ export function itemAt(items: PageItem[], id: string): PageItem | undefined {
   }
   return undefined;
 }
+
+/** The package that the page at `id` documents, from the link at the top that holds the page. */
+export const packageAt = (items: PageItem[], id: string): DocumentedPackage | undefined =>
+  items.find((item) => itemAt([item], id))?.package;

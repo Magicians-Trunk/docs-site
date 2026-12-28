@@ -10,7 +10,24 @@ export interface Book {
   entries: string[];
   /** Whether each file is split into pages at its headings, as a README that holds a whole guide. */
   split: boolean;
+  /**
+   * The folder of the package that the book documents, as the site installs it. Each page of the
+   * book shows the version in the `package.json` there. A book without this setting shows none.
+   */
+  package?: string;
 }
+
+/** The package that a book documents, at the version that its pages show. */
+export interface DocumentedPackage {
+  name: string;
+  version: string;
+}
+
+/**
+ * The name of the `<meta>` tag that holds the version of a page's package, for a machine to read. It
+ * is the name that DocSearch gives the version of a docs page.
+ */
+export const VERSION_META = 'docsearch:version';
 
 /**
  * What a site shows: its own address, which its documents link it by, and its books, in order,
@@ -53,6 +70,8 @@ export interface NavItem {
   path: string;
   heading?: boolean;
   children?: NavItem[];
+  /** The package that this page and every page under it document, on a link at the top. */
+  package?: DocumentedPackage;
 }
 
 /** A part of a page as search finds it: the page itself at level 1, or one of its sections. */

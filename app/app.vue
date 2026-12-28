@@ -3,8 +3,9 @@ import type { ButtonProps, ContentSearchItem } from '@nuxt/ui';
 import { computed, onMounted, shallowRef, useTemplateRef } from 'vue';
 import type { ButtonHTMLAttributes } from 'vue';
 import { withoutTrailingSlash } from 'ufo';
-import { createError, useAppConfig, useColorMode, useRoute } from '#imports';
+import { createError, useAppConfig, useColorMode, useHead, useRoute } from '#imports';
 import { ClientOnly, NuxtLink, NuxtPage } from '#components';
+import UBadge from '@nuxt/ui/components/Badge.vue';
 import UColorModeButton from '@nuxt/ui/components/color-mode/ColorModeButton.vue';
 import UContentSearch from '@nuxt/ui/components/content/ContentSearch.vue';
 import UContentSearchButton from '@nuxt/ui/components/content/ContentSearchButton.vue';
@@ -13,7 +14,8 @@ import MagiciansApp from '@magicians/ui/app/shell/MagiciansApp.vue';
 import MagiciansReader from '@magicians/ui/app/reader/MagiciansReader.vue';
 import MagiciansSkipLink from '@magicians/ui/app/shell/MagiciansSkipLink.vue';
 import MagiciansTooltip from '@magicians/ui/app/tooltip/MagiciansTooltip.vue';
-import { itemAt, pageItemsOf } from './binder/page-items.ts';
+import { VERSION_META } from '../shared/docs.ts';
+import { itemAt, packageAt, pageItemsOf } from './binder/page-items.ts';
 import DocsBinder from './components/DocsBinder.vue';
 import SearchEmpty from './components/SearchEmpty.vue';
 import { searchNavigationOf } from './composables/search-navigation.ts';
@@ -24,10 +26,11 @@ import { linkSays } from './utils/link-says.ts';
 
 /**
  * Every page's frame, in the Trunk's reader, as GrimSpec's Help reads its docs: a link past the
- * frame, a title bar with the site's name as a link home, search and the light or dark switch, the
- * site's pages in Pages, the page, and its headings in On this page. Every word in it is a heading
- * of the site's own documents, the name of a control, or what search found. The page's one tooltip
- * shows each control's `title`, as in every app of The Trunk.
+ * frame, a title bar with the site's name as a link home, the version of the package that the page
+ * documents, search and the light or dark switch, the site's pages in Pages, the page, and its
+ * headings in On this page. Every word in it is a heading of the site's own documents, the name of a
+ * control or a package, a version, or what search found. The page's one tooltip shows each control's
+ * `title`, as in every app of The Trunk.
  */
 const { data } = await useSiteMap();
 if (!data.value) {
@@ -48,6 +51,13 @@ const searchNavigation = searchNavigationOf(site.navigation);
 const pageTitle = computed(
   () => itemAt(items, withoutTrailingSlash(route.path))?.title ?? site.title,
 );
+/** The package that the page that shows documents, which its book names. */
+const documented = computed(() => packageAt(items, withoutTrailingSlash(route.path)));
+/** The package of the first page, which the site's own name stands for. */
+const sitePackage = packageAt(items, '/');
+useHead({
+  meta: () => (documented.value ? [{ name: VERSION_META, content: documented.value.version }] : []),
+});
 /** The headings of the page that shows, as the page gives them, which On this page lists. */
 const headings = useShownHeadings();
 
@@ -108,12 +118,33 @@ const CONTENTS = {
       :contents-panel="CONTENTS"
     >
       <template #name>
-        <NuxtLink
-          to="/"
-          class="min-w-0 truncate text-xs font-medium text-toned"
-          title="Opens the first page"
-          >{{ site.title }}</NuxtLink
-        >
+        <div class="flex min-w-0 items-center gap-2 text-xs">
+          <NuxtLink
+            to="/"
+            class="min-w-0 truncate font-medium text-toned"
+            title="Opens the first page"
+            >{{ site.title }}</NuxtLink
+          >
+          <span
+            v-if="documented"
+            data-slot="version"
+            class="flex min-w-0 items-center gap-2"
+            :title="`The version of ${documented.name} that this page documents`"
+          >
+            <span
+              v-if="documented.name !== sitePackage?.name"
+              class="min-w-0 truncate text-muted"
+              >{{ documented.name }}</span
+            >
+            <UBadge
+              :label="`v${documented.version}`"
+              color="neutral"
+              variant="subtle"
+              size="sm"
+              class="shrink-0"
+            />
+          </span>
+        </div>
       </template>
       <template #title-bar>
         <UContentSearchButton title="Searches the pages" size="xs" />

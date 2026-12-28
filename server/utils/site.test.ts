@@ -297,6 +297,36 @@ describe('a link to a path that the site serves and that is no page', () => {
   });
 });
 
+/** The navigation of one book that names a package, whose folder holds `manifest`. */
+const navigationWith = (manifest: string | undefined) =>
+  buildSite(
+    {
+      origin: 'https://docs.test',
+      books: {
+        '': { root: '/one', entries: ['README.md'], split: false, package: '/pack' },
+        '/notes': { root: '/notes', entries: ['notes.md'], split: false },
+      },
+    },
+    (file) => (file === path.join('/pack', 'package.json') ? manifest : FILES[file]),
+  ).navigation;
+
+describe('the package that a book documents', () => {
+  const notes = { title: 'notes', path: '/notes/notes' };
+
+  it('is on the links at the top of its book alone, at the version in its package.json', () => {
+    expect(navigationWith('{ "name": "pack", "version": "1.2.3-rc.1", "private": true }')).toEqual([
+      { title: 'Only', path: '/', package: { name: 'pack', version: '1.2.3-rc.1' } },
+      notes,
+    ]);
+  });
+
+  it('is none where the site has no such package, or it has no version', () => {
+    const without = [{ title: 'Only', path: '/' }, notes];
+    expect(navigationWith(undefined)).toEqual(without);
+    expect(navigationWith('{ "name": "pack" }')).toEqual(without);
+  });
+});
+
 describe('what every page shows of the site', () => {
   it('is its name and navigation, with nothing for search', () => {
     expect(siteMap(site)).toEqual({ title: 'Home', navigation: site.navigation });

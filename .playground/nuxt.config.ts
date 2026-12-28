@@ -2,7 +2,10 @@ import { defineNuxtConfig } from 'nuxt/config';
 import { fileURLToPath } from 'node:url';
 import type { DocsConfig } from '../shared/docs.ts';
 
-/** The one book of the host, of made-up pages, so its build renders pages and checks their links. */
+/**
+ * The one book of the host, of made-up pages, so its build renders pages and checks their links. They
+ * show the layer's own version.
+ */
 const docs: DocsConfig = {
   origin: 'https://docs.test',
   books: {
@@ -10,6 +13,7 @@ const docs: DocsConfig = {
       root: fileURLToPath(new URL('./book', import.meta.url)),
       entries: ['README.md'],
       split: false,
+      package: fileURLToPath(new URL('..', import.meta.url)),
     },
   },
 };

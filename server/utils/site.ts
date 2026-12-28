@@ -2,7 +2,7 @@ import { basename, dirname, join, posix, relative, resolve, sep } from 'node:pat
 import type { Root, RootContent } from 'mdast';
 import { withoutTrailingSlash } from 'ufo';
 import { leadsToServed } from '../../shared/docs.ts';
-import type { Book, DocsConfig, NavItem } from '../../shared/docs.ts';
+import type { Book, DocsConfig, DocumentedPackage, NavItem } from '../../shared/docs.ts';
 import { anchor, linksOf, parse, textOf } from './markdown.ts';
 import type { Anchor } from './markdown.ts';
 
@@ -65,6 +65,19 @@ export interface Site {
 
 /** Reads a document by its full path, or gives nothing when there is none. */
 export type Read = (file: string) => string | undefined;
+
+/**
+ * The package in `folder`, from its `package.json`, or nothing when there is none there, or it has no
+ * name or version.
+ */
+function packageIn(folder: string, read: Read): DocumentedPackage | undefined {
+  const text = read(join(folder, 'package.json'));
+  if (text === undefined) {
+    return undefined;
+  }
+  const { name, version }: Partial<DocumentedPackage> = JSON.parse(text);
+  return name && version ? { name, version } : undefined;
+}
 
 const parsed = new Map<string, { text: string; source: Source }>();
 
@@ -318,7 +331,8 @@ function servedAt(served: string[], origin: string, url: string): string | undef
  * The site the books make: every page, its navigation, and where each link on a page leads. A
  * link to the site's own address, or to a compiled document, leads to that page, at the heading
  * it names. A heading of the same document may be on another of its pages. A link to a path that
- * the site serves leads there. A relative `root` of a book resolves from the working directory.
+ * the site serves leads there. A relative `root` or `package` of a book resolves from the working
+ * directory.
  */
 export function buildSite(config: DocsConfig, read: Read): Site {
   const { origin, books: byPath } = config;
@@ -334,7 +348,12 @@ export function buildSite(config: DocsConfig, read: Read): Site {
   const pages = documents.flat(2);
   const byRoute = new Map(pages.map((page) => [page.route, page]));
   const byFile = new Map(documents.flat().map((parts) => [parts[0]!.source.file, parts]));
-  const navigation = documents.flatMap((each, at) => navigationOf(books[at]!, each));
+  const navigation = documents.flatMap((each, at) => {
+    const book = books[at]!;
+    const documented = book.package && packageIn(resolve(book.package), read);
+    const items = navigationOf(book, each);
+    return documented ? items.map((item) => ({ ...item, package: documented })) : items;
+  });
 
   /** The document's pages a link names, or nothing when it names no page of the site. */
   const named = (page: Page, path: string): Page[] | undefined => {

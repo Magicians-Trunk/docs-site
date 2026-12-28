@@ -54,18 +54,18 @@ const site = buildSite(
 const FOLDS = ['docs-pages-closed', 'docs-pages-opened'];
 
 const mounted: { unmount: () => void }[] = [];
-async function at(route: string) {
-  serve(site);
+async function at(route: string, shown = site) {
+  serve(shown);
   const page = await mountSuspended(App, { route, attachTo: document.body });
   mounted.push(page);
   return page;
 }
 
 /**
- * The window's title once the page at `route` has drawn. Nuxt renders the head anew when the page
+ * The page at `route` of `shown`, once its head has drawn. Nuxt renders the head anew when the page
  * finishes, and that render sets the title.
  */
-async function titleAt(route: string) {
+async function withHeadAt(route: string, shown = site) {
   const nuxtApp = useNuxtApp();
   const rendered = new Promise<void>((resolve) => {
     const finished = nuxtApp.hook('page:finish', () => {
@@ -76,8 +76,14 @@ async function titleAt(route: string) {
       });
     });
   });
-  await at(route);
+  const page = await at(route, shown);
   await rendered;
+  return page;
+}
+
+/** The window's title once the page at `route` has drawn. */
+async function titleAt(route: string) {
+  await withHeadAt(route);
   return document.title;
 }
 
@@ -171,6 +177,63 @@ describe('every page’s frame', () => {
       page.unmount();
     }
     expect(await titleAt('/')).toBe('Home');
+  });
+});
+
+describe('the version of the package that a page documents', () => {
+  const PACKED: Record<string, string> = {
+    ...FILES,
+    '/book/package.json': '{ "name": "home", "version": "1.2.3" }',
+    '/tool/package.json': '{ "name": "@docs/tool", "version": "0.4.0-rc.1" }',
+    '/tool/README.md': '# Tool\n\n* [Use](use.md)',
+    '/tool/use.md': '# Use',
+    '/notes/README.md': '# Notes',
+  };
+  const packed = buildSite(
+    {
+      origin: 'https://docs.test',
+      books: {
+        '': { root: '/book', entries: ['README.md'], split: false, package: '/book' },
+        '/tool': { root: '/tool', entries: ['README.md'], split: false, package: '/tool' },
+        '/notes': { root: '/notes', entries: ['README.md'], split: false },
+      },
+    },
+    (file) => PACKED[file],
+  );
+
+  /** What the title bar shows of the version, its tooltip, and what a machine reads. */
+  async function versionAt(route: string) {
+    const page = await withHeadAt(route, packed);
+    const shown = page.find('[data-slot=title-bar] [data-slot=version]');
+    return {
+      text: shown.exists() ? shown.text() : undefined,
+      says: shown.exists() ? shown.attributes('title') : undefined,
+      meta: document.head.querySelector('meta[name="docsearch:version"]')?.getAttribute('content'),
+    };
+  }
+
+  it('is beside the site’s name, on each page of the site’s own package', async () => {
+    expect(await versionAt('/guide/step')).toEqual({
+      text: 'v1.2.3',
+      says: 'The version of home that this page documents',
+      meta: '1.2.3',
+    });
+  });
+
+  it('comes after the name of any other package', async () => {
+    expect(await versionAt('/tool/use')).toEqual({
+      text: '@docs/toolv0.4.0-rc.1',
+      says: 'The version of @docs/tool that this page documents',
+      meta: '0.4.0-rc.1',
+    });
+  });
+
+  it('is not there on a page of a book that names no package', async () => {
+    expect(await versionAt('/notes')).toEqual({
+      text: undefined,
+      says: undefined,
+      meta: undefined,
+    });
   });
 });
 
