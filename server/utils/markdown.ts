@@ -3,7 +3,17 @@ import { defaultSchema, sanitize } from 'hast-util-sanitize';
 import type { Schema } from 'hast-util-sanitize';
 import { toHtml } from 'hast-util-to-html';
 import { common, createLowlight } from 'lowlight';
-import type { Code, Definition, Heading, Html, Nodes, Root, RootContent } from 'mdast';
+import type {
+  Code,
+  Definition,
+  Heading,
+  Html,
+  Link,
+  Nodes,
+  Parent,
+  Root,
+  RootContent,
+} from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { defaultHandlers, toHast } from 'mdast-util-to-hast';
@@ -30,9 +40,46 @@ const schema: Schema = {
   },
 };
 
-/** The Markdown tree of `markdown`, with the extensions to Markdown that GitHub reads. */
-export const parse = (markdown: string): Root =>
-  fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+/**
+ * Whether `node` is an email link that `markdown` does not write as one. GitHub's Markdown links each
+ * bare address, and reads one in a path such as `fs-node@4.80.1_tslib`. A link that the document
+ * writes starts with `<` or `[`.
+ */
+function isBareAddress(node: Nodes, markdown: string): node is Link {
+  return (
+    node.type === 'link' &&
+    node.url.startsWith('mailto:') &&
+    !/[<[]/.test(markdown.charAt(node.position?.start.offset ?? markdown.length))
+  );
+}
+
+/** Puts the text of each bare address under `node`, read from `markdown`, in place of its link. */
+function unlinkAddresses(node: Nodes, markdown: string): void {
+  if (!('children' in node)) {
+    return;
+  }
+  const { children }: Parent = node;
+  for (const [at, child] of children.entries()) {
+    if (isBareAddress(child, markdown)) {
+      children[at] = { type: 'text', value: textOf(child) };
+    } else {
+      unlinkAddresses(child, markdown);
+    }
+  }
+}
+
+/**
+ * The Markdown tree of `markdown`, with the extensions to Markdown that GitHub reads, but for its
+ * links on bare email addresses, which stay text.
+ */
+export function parse(markdown: string): Root {
+  const root = fromMarkdown(markdown, {
+    extensions: [gfm()],
+    mdastExtensions: [gfmFromMarkdown()],
+  });
+  unlinkAddresses(root, markdown);
+  return root;
+}
 
 /** The nodes whose parts read as separate words: blocks, lists, tables and their rows. */
 const BLOCKS = new Set([

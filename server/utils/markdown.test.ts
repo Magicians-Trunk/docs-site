@@ -29,6 +29,36 @@ describe('a document’s text', () => {
   });
 });
 
+describe('a bare address', () => {
+  it('stays text, such as a path that holds an @', () => {
+    const path = 'Defined in: node_modules/.pnpm/fs.example+fs-node@4.80.1_tslib/lib/types.d.ts:12';
+    expect(html(path)).toBe(`<p>${path}</p>`);
+    expect(html('Write to ann@site.example, or mailto:ann@site.example.')).toBe(
+      '<p>Write to ann@site.example, or mailto:ann@site.example.</p>',
+    );
+    expect(linksOf(parse('ann@site.example'))).toEqual([]);
+  });
+
+  it('stays text in a heading and in a list, and leaves the links around it', () => {
+    expect(html('## fs-node@4.80.example')).toBe(
+      '<h2 id="fs-node480example"><a href="#fs-node480example">fs-node@4.80.example</a></h2>',
+    );
+    expect(html('* a@b.example [x](x.md)')).toContain('a@b.example <a href="x.md">x</a>');
+  });
+
+  it('is a link where the document writes one, and so is a bare web address', () => {
+    expect(html('<ann@site.example>')).toBe(
+      '<p><a href="mailto:ann@site.example">ann@site.example</a></p>',
+    );
+    expect(html('[ann@site.example](mailto:ann@site.example)')).toBe(
+      '<p><a href="mailto:ann@site.example">ann@site.example</a></p>',
+    );
+    expect(html('https://site.example')).toBe(
+      '<p><a href="https://site.example">https://site.example</a></p>',
+    );
+  });
+});
+
 describe('a heading’s anchor', () => {
   it('is GitHub’s: lower case, no punctuation, hyphens for spaces, numbered when repeated', () => {
     const slug = slugger();
