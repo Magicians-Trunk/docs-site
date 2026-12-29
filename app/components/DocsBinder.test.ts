@@ -26,16 +26,17 @@ afterEach(() => {
 });
 
 describe('a row of Pages', () => {
-  it('that a heading leads says that it opens the page at that heading', async () => {
+  it('has its title as its tooltip, which shows only while the title is cut off', async () => {
     const pages = await mountSuspended(DocsBinder, {
       props: { navigation: NAVIGATION },
       route: '/step',
     });
     const row = pages.find('[role=treeitem][aria-label=Guides]');
-    expect(row.attributes('title')).toBe('Opens the page at the heading it names');
-    expect(row.find('a').attributes('title')).toBe('Opens the page at the heading it names');
+    expect(row.attributes('title')).toBe('Guides');
+    expect(row.find('a').attributes('title')).toBe('Guides');
     const step = pages.find('[role=treeitem][aria-label=Step]');
-    expect(step.find('a').attributes('title')).toBe('Opens the page it names');
+    expect(step.find('a').attributes('title')).toBe('Step');
+    expect(step.find('a').attributes('data-tooltip')).toBe('name');
     pages.unmount();
   });
 });

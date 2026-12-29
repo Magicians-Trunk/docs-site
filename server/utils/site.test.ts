@@ -69,6 +69,31 @@ describe('a site’s pages', () => {
     ]);
   });
 
+  it('keep the order that a document lists them in, whatever the listed ones link', () => {
+    const files: Record<string, string> = {
+      '/kept/README.md': '# Kept\n\n* [A](docs/a.md)\n* [B](docs/b.md)\n* [C](docs/c.md)',
+      '/kept/docs/a.md': '# A\n\nSee [the last](c.md) and [more](more.md).',
+      '/kept/docs/b.md': '# B\n\nSee [the first](a.md).',
+      '/kept/docs/c.md': '# C',
+      '/kept/docs/more.md': '# More',
+    };
+    const kept = buildSite(
+      {
+        origin: 'https://docs.test',
+        books: { '': { root: '/kept', entries: ['README.md'], split: false } },
+      },
+      (file) => files[file],
+    );
+    expect(kept.pages.map((each) => each.title)).toEqual(['Kept', 'A', 'More', 'B', 'C']);
+    expect(inOrder(kept.navigation).map((each) => each.title)).toEqual([
+      'Kept',
+      'A',
+      'More',
+      'B',
+      'C',
+    ]);
+  });
+
   it('take the site’s name from its first page, and have none with no pages', () => {
     expect(site.title).toBe('Home');
     expect(buildSite({ origin: 'https://docs.test', books: {} }, read).title).toBe('');

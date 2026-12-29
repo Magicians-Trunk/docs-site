@@ -285,9 +285,16 @@ describe('Pages', () => {
     expect(rowsShown(step)).toEqual(['/', '/guide/step', '/last']);
     const shown = step.find('[role=treeitem][aria-current=true]');
     expect(shown.attributes('aria-label')).toBe('Step');
-    expect(shown.attributes('title')).toBe('Opens the page it names');
-    expect(shown.find('a').attributes('title')).toBe('Opens the page it names');
-    expect(await tooltipOver(shown.find('a').element)).toBe('Opens the page it names');
+  });
+
+  it('shows the whole title of a page as its tooltip only while the title is cut off', async () => {
+    const step = await at('/guide/step');
+    const link = step.find('[role=treeitem][aria-label=Step] a').element;
+    expect(await tooltipOver(link)).toBeUndefined();
+    link.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+    Object.defineProperty(link, 'clientWidth', { configurable: true, value: 40 });
+    Object.defineProperty(link, 'scrollWidth', { configurable: true, value: 120 });
+    expect(await tooltipOver(link)).toBe('Step');
   });
 
   it('brings the row of the page that shows into view', async () => {

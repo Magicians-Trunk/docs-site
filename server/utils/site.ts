@@ -128,21 +128,28 @@ function fileLinked(from: string, url: string): string | undefined {
 
 /**
  * A book's documents in the order the compile wrote them: each entry, then the documents its
- * links name in its own folder and below, each followed the same way before the next.
+ * links name in its own folder and below, each followed the same way before the next. A document
+ * that lists others keeps their order: a link to one of them from an earlier page doesn't move it up.
+ * Only a README, which lists the pages of its own folder, does.
  */
 function documentsOf(book: Book, read: Read): Found[] {
   const found = new Map<string, Found>();
-  const visit = (file: string, listed?: string) => {
+  const visit = (file: string, listed?: string, above: ReadonlySet<string> = new Set()) => {
     const source = found.has(file) ? undefined : sourceOf(file, read);
     if (!source) {
       return;
     }
     found.set(file, { source, listed });
-    for (const { url, text } of linksOf(source.root)) {
+    const kept = basename(file) === 'README.md' ? new Set<string>() : above;
+    const listing = linksOf(source.root).flatMap(({ url, text }) => {
       const target = fileLinked(file, url);
-      if (target?.endsWith('.md') && within(dirname(file), target)) {
-        visit(target, text);
-      }
+      return target?.endsWith('.md') && within(dirname(file), target) && !kept.has(target)
+        ? [{ target, text }]
+        : [];
+    });
+    const keeps = new Set([...above, ...listing.map(({ target }) => target)]);
+    for (const { target, text } of listing) {
+      visit(target, text, keeps);
     }
   };
   for (const entry of book.entries) {

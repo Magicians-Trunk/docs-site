@@ -19,7 +19,6 @@ import { useTreeKeys } from '@magicians/ui/app/tree/useTreeKeys.ts';
 import type { NavItem } from '../../shared/docs.ts';
 import { holdersOf, pageItemsOf } from '../binder/page-items.ts';
 import type { PageItem } from '../binder/page-items.ts';
-import { linkSays } from '../utils/link-says.ts';
 
 /** How far a row sits in for each level of depth, in rem. */
 const indentRem = 0.75;
@@ -104,11 +103,6 @@ function nameOf(item: PageItem) {
   return item.title;
 }
 
-/** What a click on a row does, as its tooltip. */
-function says(item: PageItem) {
-  return linkSays(item.heading);
-}
-
 /** How far a row sits in for its depth. */
 function indentOf(depth: number) {
   return `${depth * indentRem}rem`;
@@ -126,7 +120,6 @@ function indentOf(depth: number) {
       :showing="current"
       :tab-stop="tabStop"
       :name-of="nameOf"
-      :says="says"
       @keydown="pressed"
     >
       <template #default="{ row, current: here }">
@@ -147,7 +140,8 @@ function indentOf(depth: number) {
             tabindex="-1"
             aria-hidden="true"
             class="min-w-0 flex-1 truncate py-1"
-            :title="linkSays(row.item.heading)"
+            data-tooltip="name"
+            :title="row.item.title"
             @click="moveTo(row)"
             @mousedown.prevent
           >
