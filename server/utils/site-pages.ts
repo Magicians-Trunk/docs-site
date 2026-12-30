@@ -61,7 +61,7 @@ function searchFilesOf(page: Page): SearchFile[] {
 
 /**
  * What every page shows of the site, with the paths it serves that are no page, when it names any,
- * whether it keeps its open pages in tabs, and the page that its releases follow, on a site that
+ * whether it keeps its open pages in tabs or draws its first page itself, and the page that its releases follow, on a site that
  * lists them.
  */
 export const siteMap = (site: Site, releases?: string): SiteMap => ({
@@ -69,11 +69,15 @@ export const siteMap = (site: Site, releases?: string): SiteMap => ({
   navigation: site.navigation,
   ...(site.served.length === 0 ? {} : { served: site.served }),
   ...(site.tabs ? { tabs: true } : {}),
+  ...(site.ownFront ? { ownFront: true } : {}),
   ...(releases === undefined ? {} : { releases }),
 });
 
+/** The site's pages, but for each that holds whole a document whose other pages have its text. */
+const pagesOnce = (site: Site) => site.pages.filter((page) => page.wholeOf === undefined);
+
 /** Every page and section of the site, as search finds them. */
-export const searchFiles = (site: Site): SearchFile[] => site.pages.flatMap(searchFilesOf);
+export const searchFiles = (site: Site): SearchFile[] => pagesOnce(site).flatMap(searchFilesOf);
 
 /**
  * A page's full address, with the slash at its end that a static host sends a reader to, since each
@@ -90,7 +94,9 @@ export const sitemap = (site: Site): string =>
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...site.pages.map(({ route }) => `  <url><loc>${inXml(addressOf(site, route))}</loc></url>`),
+    ...pagesOnce(site).map(
+      ({ route }) => `  <url><loc>${inXml(addressOf(site, route))}</loc></url>`,
+    ),
     '</urlset>',
     '',
   ].join('\n');
@@ -106,7 +112,7 @@ export function pageReading(site: Site, route: string): PageReading | undefined 
   const at = order.findIndex((each) => each.path === path);
   return {
     title: page.title,
-    address: addressOf(site, page.route),
+    address: addressOf(site, page.wholeOf ?? page.route),
     html: render(page.source.root, page.nodes, page.lift, (url) => site.resolve(page, url)),
     toc: tocOf(page),
     surround: [order[at - 1] ?? null, order[at + 1] ?? null],

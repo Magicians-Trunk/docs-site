@@ -8,8 +8,17 @@ export interface Book {
   root: string;
   /** The files that the pages start from, relative to `root`, in order. */
   entries: string[];
-  /** Whether each file is split into pages at its headings, as a README that holds a whole guide. */
-  split: boolean;
+  /**
+   * Whether each file is split into pages at its headings, as a README that holds a whole guide. A
+   * list names the files that are, relative to `root`, and leaves every other whole.
+   */
+  split: boolean | string[];
+  /**
+   * The split files that a page of their own also holds whole, by the file, relative to `root`. That
+   * page is the last of the file's pages. Search leaves it out, and search engines get the address of
+   * the file's first page for it.
+   */
+  whole?: Record<string, WholePage>;
   /** The file, relative to `root`, whose page is at the book's own path, as a `README.md`'s is. */
   front?: string;
   /**
@@ -22,6 +31,16 @@ export interface Book {
    * book shows the version in the `package.json` there. A book without this setting shows none.
    */
   package?: string;
+}
+
+/**
+ * A page that holds a split file whole: its path under the book's own, and its title.
+ *
+ * @public
+ */
+export interface WholePage {
+  path: string;
+  title: string;
 }
 
 /** The package that a book documents, at the version that its pages show. */
@@ -57,6 +76,11 @@ export interface DocsConfig {
    * first, and stays. A site without this setting has one tab, for the page that shows.
    */
   tabs?: boolean;
+  /**
+   * Whether the site draws its first page itself, with a page of its own for `/`. That page has no
+   * headings to list, so it has no On this page, and the page takes its room.
+   */
+  ownFront?: boolean;
   /** Where the site's app is released. A site without this setting lists no releases. */
   releases?: ReleasesConfig;
 }
@@ -121,6 +145,8 @@ export interface SiteMap {
   served?: string[];
   /** Whether the pages that a reader opens stay in tabs, on a site that keeps them. */
   tabs?: boolean;
+  /** Whether the site draws its first page itself, on a site that does. */
+  ownFront?: boolean;
   /** The path of the page that the releases follow, on a site that lists them. */
   releases?: string;
 }

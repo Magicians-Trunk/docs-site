@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue';
 import { withoutTrailingSlash } from 'ufo';
-import { createError, navigateTo, useHead, useRoute } from '#imports';
+import { createError, useHead, useRoute } from '#imports';
 import UContentSurround from '@nuxt/ui/components/content/ContentSurround.vue';
 import USeparator from '@nuxt/ui/components/Separator.vue';
-import { leadsToServed } from '../../shared/docs.ts';
 import type { NavItem } from '../../shared/docs.ts';
 import DocsReleases from '../components/DocsReleases.vue';
+import { useFollowedLinks } from '../composables/useFollowedLinks.ts';
 import { usePage } from '../composables/usePageHeadings.ts';
 import { useScrollPlaces } from '../composables/useScrollPlaces.ts';
 import { useShownHeadings } from '../composables/useShownHeadings.ts';
@@ -72,22 +72,7 @@ function showPlace() {
 }
 onMounted(showPlace);
 
-/**
- * Opens a link to the site's own page in place. Any other link opens as links do, and so does one
- * to a path that the site serves and that is no page.
- */
-function follow(event: MouseEvent) {
-  const link = event.composedPath().find((each) => each instanceof HTMLAnchorElement);
-  const href = link?.getAttribute('href');
-  if (!href?.startsWith('/') || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-    return;
-  }
-  if (leadsToServed(site.served, href)) {
-    return;
-  }
-  event.preventDefault();
-  void navigateTo(href);
-}
+const follow = useFollowedLinks(site.served);
 </script>
 
 <template>

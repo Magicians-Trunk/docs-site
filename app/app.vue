@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ButtonProps, ContentSearchItem } from '@nuxt/ui';
-import { computed, onMounted, shallowRef, useTemplateRef } from 'vue';
+import { computed, onMounted, provide, shallowRef, useTemplateRef } from 'vue';
 import type { ButtonHTMLAttributes } from 'vue';
 import { withoutTrailingSlash } from 'ufo';
 import { createError, navigateTo, useAppConfig, useColorMode, useHead, useRoute } from '#imports';
@@ -18,6 +18,7 @@ import { VERSION_META } from '../shared/docs.ts';
 import { itemAt, packageAt, pageItemsOf } from './binder/page-items.ts';
 import DocsBinder from './components/DocsBinder.vue';
 import SearchEmpty from './components/SearchEmpty.vue';
+import { mainKey } from './composables/main-focus.ts';
 import { searchNavigationOf } from './composables/search-navigation.ts';
 import { usePageHeadings } from './composables/usePageHeadings.ts';
 import { useSearchFiles } from './composables/useSearchFiles.ts';
@@ -40,7 +41,8 @@ if (!data.value) {
   throw createError({ statusCode: 500, statusMessage: 'The site failed to load', fatal: true });
 }
 const site = data.value;
-const main = useTemplateRef('main');
+const main = useTemplateRef<HTMLElement>('main');
+provide(mainKey, main);
 const { files, loading, failure } = useSearchFiles();
 
 /**
@@ -126,6 +128,10 @@ const CONTENTS = {
   says: 'Brings back On this page',
   said: 'the headings',
 };
+/** On this page, but for a first page that the site draws itself, which has no headings to list. */
+const contentsPanel = computed(() =>
+  site.ownFront && withoutTrailingSlash(route.path) === FRONT ? undefined : CONTENTS,
+);
 </script>
 
 <template>
@@ -136,7 +142,7 @@ const CONTENTS = {
       :pages-panel="PAGES"
       :page="pageTitle"
       :page-shows="`Shows ${pageTitle}`"
-      :contents-panel="CONTENTS"
+      :contents-panel="contentsPanel"
       :open-pages="openPages"
       @activate="navigateTo"
       @close="open?.close($event)"

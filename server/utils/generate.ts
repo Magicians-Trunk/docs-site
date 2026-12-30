@@ -3,7 +3,7 @@ import type { PrerenderRoute } from 'nitropack/types';
 import { withoutTrailingSlash } from 'ufo';
 import { SEARCH_FILE, SITEMAP_FILE } from '../../shared/docs.ts';
 import type { DocsConfig } from '../../shared/docs.ts';
-import { deadLinksError, sharedPathError } from './site-errors.ts';
+import { deadLinksError, sharedPathError, unmatchedNameError } from './site-errors.ts';
 import { buildSite } from './site.ts';
 import type { Read, Site } from './site.ts';
 
@@ -72,7 +72,8 @@ export type LoadedConfig = Omit<DocsConfig, 'books'> & Partial<Pick<DocsConfig, 
  * Adds search's file and the sitemap to the routes `nuxt generate` starts from, since no link names
  * them. On a static build it adds the first page too when no page is at `/`, since a redirect there
  * holds no link to crawl. A build for a server renders each page as a reader opens it. It throws
- * before any page is written when the site names no books, when two pages are at one path, when a
+ * before any page is written when the site names no books, when a book names a file to split that is
+ * none of its documents, when two pages are at one path, when a
  * link on the site leads to no page or heading, when it can't serve files at a path that the site
  * names, or when the releases follow a page the site does not have.
  */
@@ -95,7 +96,11 @@ export function prerenderRoutes(
   }
   const config = { ...loaded, books };
   const site = buildSite(config, read);
-  const error = sharedPathError(site) ?? deadLinksError(site) ?? servedError(config, site, read);
+  const error =
+    unmatchedNameError(config, site) ??
+    sharedPathError(site) ??
+    deadLinksError(site) ??
+    servedError(config, site, read);
   if (error) {
     throw error;
   }

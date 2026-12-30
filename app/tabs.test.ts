@@ -1,18 +1,22 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { defineComponent, h, useTemplateRef } from 'vue';
 import {
   clearError,
   clearNuxtData,
   clearNuxtState,
+  navigateTo,
   useError,
   useNuxtApp,
   useRouter,
 } from '#imports';
 import { buildSite } from '../server/utils/site.ts';
+import type { DocsConfig } from '../shared/docs.ts';
 import { serve } from '../testing/crawl.ts';
 import App from './app.vue';
+import { useKeptFocus } from './composables/useKeptFocus.ts';
 
 const FILES: Record<string, string> = {
   '/book/README.md': '# Home\n\n* [One](one.md)\n* [Two](two.md)\n* [Three](three.md)',
@@ -20,14 +24,12 @@ const FILES: Record<string, string> = {
   '/book/two.md': '# Two',
   '/book/three.md': '# Three',
 };
-const site = buildSite(
-  {
-    origin: 'https://docs.test',
-    tabs: true,
-    books: { '': { root: '/book', entries: ['README.md'], split: false } },
-  },
-  (file) => FILES[file],
-);
+const CONFIG: DocsConfig = {
+  origin: 'https://docs.test',
+  tabs: true,
+  books: { '': { root: '/book', entries: ['README.md'], split: false } },
+};
+const site = buildSite(CONFIG, (file) => FILES[file]);
 
 /** Where the browser's session keeps the open tabs. */
 const KEPT = 'docs-tabs';
@@ -38,9 +40,9 @@ const OWN_STATE = [KEPT, 'docs-scroll-places', 'docs-pages-closed', 'docs-pages-
 let mounted: VueWrapper | undefined;
 
 /** The site, opened at `route`, as a full load of the page opens it. */
-async function at(route: string) {
+async function at(route: string, shown = site) {
   close();
-  serve(site);
+  serve(shown);
   mounted = await mountSuspended(App, { route, attachTo: document.body });
   await flushPromises();
 }
@@ -218,5 +220,81 @@ describe('a page in a tab', () => {
     await opening('/', () => press('One', 'Delete'));
     await go('/one');
     expect(article().scrollTop).toBe(0);
+  });
+});
+
+/** Opens the page in the site, as the graph of a front page does. */
+function openOne(event: Event) {
+  event.preventDefault();
+  void navigateTo('/one');
+}
+
+/** A first page that a site draws itself, with a link that opens another page in the site. */
+const OwnFront = defineComponent({
+  // The playground's config keeps the page by this name while another tab shows.
+  name: 'FrontPage',
+  setup() {
+    useKeptFocus(useTemplateRef<HTMLElement>('root'));
+    return () => h('div', { ref: 'root' }, h('a', { href: '/one', onClick: openOne }, 'Read one'));
+  },
+});
+
+const link = () => mounted!.find<HTMLElement>('[role=main] a[href="/one"]');
+/** The part of the frame that holds the page, which takes the focus. */
+const main = () => mounted!.find('[role=main] div[tabindex="-1"]').element;
+
+describe("a first page of the site's own, which stays drawn", () => {
+  const own = buildSite({ ...CONFIG, ownFront: true }, (file) => FILES[file]);
+  let removeFront: () => void;
+  beforeEach(() => {
+    removeFront = useRouter().addRoute({ path: '/', component: OwnFront });
+  });
+  afterEach(() => removeFront());
+
+  it('has no On this page, which each other page has', async () => {
+    await at('/', own);
+    expect(mounted!.find('[role=complementary]').exists()).toBe(false);
+    await go('/one');
+    expect(mounted!.find('[role=complementary]').text()).toContain('Part');
+  });
+
+  it('gives the focus to the page that its link opens, and to the link on the way back', async () => {
+    await at('/', own);
+    const { element } = link();
+    element.focus();
+    await opening('/one', () => link().trigger('click'));
+    expect(document.activeElement).toBe(main());
+    await go('/');
+    expect(document.activeElement).toBe(element);
+  });
+
+  it('leaves the focus on a tab, on the way there and back', async () => {
+    await at('/', own);
+    link().element.focus();
+    await go('/one');
+    const tab = tabOf('Home').element;
+    tab.focus();
+    await go('/');
+    expect(document.activeElement).toBe(tab);
+    await go('/one');
+    expect(document.activeElement).toBe(tab);
+  });
+
+  it('takes no focus where the reader had none', async () => {
+    await at('/', own);
+    await go('/one');
+    expect(document.activeElement).toBe(document.body);
+    await go('/');
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves the page with the whole site, whose main goes too', async () => {
+    await at('/', own);
+    link().element.focus();
+    await go('/one');
+    await go('/');
+    close();
+    await flushPromises();
+    expect(document.activeElement).toBe(document.body);
   });
 });

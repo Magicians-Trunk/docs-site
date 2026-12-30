@@ -101,6 +101,59 @@ describe('a site’s pages', () => {
     expect(made.navigation.map((each) => each.path)).toEqual(['/', '/article', '/docs']);
   });
 
+  it('split only the files that the book names, where it names some', () => {
+    const files: Record<string, string> = {
+      '/app/landing.md': '# Welcome\n\nSee [the article](article.md).\n\n## One\n\n## Two',
+      '/app/article.md': '# Article\n\n## Before\n\n## After',
+    };
+    const made = buildSite(
+      {
+        origin: 'https://docs.test',
+        books: {
+          '': { root: '/app', entries: ['landing.md'], split: ['landing.md'], front: 'landing.md' },
+        },
+      },
+      (file) => files[file],
+    );
+    expect(made.pages.map((each) => each.route)).toEqual(['/', '/one', '/two', '/article']);
+  });
+
+  it('hold a split document whole on one more page, where the book names one', () => {
+    const text = '# Welcome\n\nSee [one](#one).\n\n## One\n\n[Nowhere](#nope).\n\n## Two\n\nMore.';
+    const made = buildSite(
+      {
+        origin: 'https://docs.test',
+        books: {
+          '/app': {
+            root: '/app',
+            entries: ['landing.md'],
+            split: true,
+            front: 'landing.md',
+            whole: { 'landing.md': { path: 'whole', title: 'On One Page' } },
+          },
+        },
+      },
+      (file) => (file === '/app/landing.md' ? text : undefined),
+    );
+    const routes = ['/app', '/app/one', '/app/two', '/app/whole'];
+    expect(made.pages.map((each) => each.route)).toEqual(routes);
+    expect(made.navigation[0]!.children!.at(-1)).toEqual({
+      title: 'On One Page',
+      path: '/app/whole',
+    });
+    const whole = pageReading(made, '/app/whole')!;
+    expect(whole.title).toBe('On One Page');
+    expect(whole.html).toContain('<a href="#one">one</a>');
+    expect(whole.html).toContain('More.');
+    expect(whole.toc.map(({ id }) => id)).toEqual(['one', 'two']);
+    // Search engines get one address for the text, search finds it once, and a dead link is one.
+    expect(whole.address).toBe('https://docs.test/app/');
+    expect(sitemap(made)).not.toContain('whole');
+    expect(searchFiles(made).some(({ id }) => id.startsWith('/app/whole'))).toBe(false);
+    expect(made.dead).toEqual([{ route: '/app/one', url: '#nope', reason: 'no heading' }]);
+    expect(pageReading(made, '/app')!.html).toContain('<a href="/app/one">one</a>');
+  });
+
   it('keep the order that a document lists them in, whatever the listed ones link', () => {
     const files: Record<string, string> = {
       '/kept/README.md': '# Kept\n\n* [A](docs/a.md)\n* [B](docs/b.md)\n* [C](docs/c.md)',
@@ -418,6 +471,12 @@ describe('what every page shows of the site', () => {
 
   it('says that its open pages stay in tabs, when they do', () => {
     expect(siteMap(buildSite({ ...CONFIG, tabs: true }, read))).toMatchObject({ tabs: true });
+  });
+
+  it('says that the site draws its first page itself, where it does', () => {
+    const made = buildSite({ ...CONFIG, ownFront: true }, read);
+    expect(siteMap(made)).toMatchObject({ ownFront: true });
+    expect(siteMap(site)).not.toHaveProperty('ownFront');
   });
 
   it('names the page its releases follow, when the site lists them', () => {

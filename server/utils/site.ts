@@ -1,10 +1,10 @@
-import { basename, dirname, join, posix, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { Root, RootContent } from 'mdast';
 import { withoutTrailingSlash } from 'ufo';
 import { leadsToServed } from '../../shared/docs.ts';
 import type { Book, DocsConfig, DocumentedPackage, NavItem } from '../../shared/docs.ts';
-import { routeOf, within } from './book-route.ts';
-import type { Placed } from './book-route.ts';
+import { within } from './book-route.ts';
+import { pagesOf } from './document-pages.ts';
 import { anchor, linksOf, parse, textOf } from './markdown.ts';
 import type { Anchor } from './markdown.ts';
 
@@ -20,7 +20,7 @@ export interface Source {
 }
 
 /** A document of a book, with the title its table of contents gives it, when one lists it. */
-interface Found {
+export interface Found {
   source: Source;
   listed?: string;
 }
@@ -37,6 +37,8 @@ export interface Page {
   anchors: Anchor[];
   /** How many levels its headings move up, so its own heading is its h1. */
   lift: number;
+  /** The path of the first page of its document, where the page holds that split document whole. */
+  wholeOf?: string;
 }
 
 /**
@@ -64,6 +66,8 @@ export interface Site {
   served: string[];
   /** Whether the pages that a reader opens stay in tabs. */
   tabs: boolean;
+  /** Whether the site draws its first page itself. */
+  ownFront: boolean;
   /** Every page's link as it resolves, or `null` where it names nothing on the site. */
   resolve: (page: Page, url: string) => string | null;
   dead: DeadLink[];
@@ -159,59 +163,6 @@ function documentsOf(book: Book, read: Read): Found[] {
     visit(join(book.root, entry));
   }
   return [...found.values()];
-}
-
-/** The heading level a document splits into pages at: the shallowest it uses more than once. */
-function splitLevel(anchors: Anchor[]): number {
-  const counts = new Map<number, number>();
-  for (const { heading } of anchors) {
-    counts.set(heading.depth, (counts.get(heading.depth) ?? 0) + 1);
-  }
-  const repeated = [...counts].filter(([, count]) => count > 1).map(([depth]) => depth);
-  return repeated.length > 0 ? Math.min(...repeated) : 0;
-}
-
-/**
- * A document's pages. Whole, its title is its top heading, or, with none, the title its table
- * of contents lists it by, as the compile names a page. Split, each heading at its split level
- * starts a page, which holds what follows up to the next. The first page also holds what comes
- * before its heading, and has the document's own path. Each other page has its heading's anchor
- * after that path.
- */
-function pagesOf(book: Placed, { source, listed }: Found): Page[] {
-  const route = routeOf(book, source.file);
-  const { root, anchors } = source;
-  if (!book.split || anchors.length === 0) {
-    const heading = anchors.find((each) => each.heading.depth === 1);
-    const [first] = anchors;
-    const title = (heading ?? (listed ? undefined : first))?.heading;
-    return [
-      {
-        route,
-        title: title ? textOf(title) : (listed ?? basename(source.file, '.md')),
-        source,
-        nodes: root.children,
-        heading,
-        anchors,
-        lift: 0,
-      },
-    ];
-  }
-  const level = splitLevel(anchors);
-  const starts = anchors.filter(({ heading }, at) => at === 0 || heading.depth <= level);
-  return starts.map((start, at) => {
-    const from = at === 0 ? 0 : start.index;
-    const to = starts[at + 1]?.index ?? root.children.length;
-    return {
-      route: at === 0 ? route : posix.join(route, start.id),
-      title: textOf(start.heading),
-      source,
-      nodes: root.children.slice(from, to),
-      heading: start,
-      anchors: anchors.filter(({ index }) => index >= start.index && index < to),
-      lift: start.heading.depth - 1,
-    };
-  });
 }
 
 const leaf = ({ title, route }: Page): NavItem => ({ title, path: route });
@@ -385,7 +336,9 @@ export function buildSite(config: DocsConfig, read: Read): Site {
     if (!id) {
       return { link: first.route };
     }
-    const holder = parts.find((part) => part.anchors.some((each) => each.id === id));
+    const holds = (part: Page) => part.anchors.some((each) => each.id === id);
+    // A link inside a document stays on the page that holds it whole.
+    const holder = !path && holds(page) ? page : parts.find(holds);
     if (holder === page) {
       return { link: `#${id}` };
     }
@@ -395,7 +348,9 @@ export function buildSite(config: DocsConfig, read: Read): Site {
     return { link: holder.heading?.id === id ? holder.route : `${holder.route}#${id}` };
   };
 
-  const dead = pages.flatMap((page) =>
+  // A page that holds a document whole has the links of the document's other pages.
+  const own = pages.filter((page) => page.wholeOf === undefined);
+  const dead = own.flatMap((page) =>
     page.nodes
       .flatMap((node) => linksOf(node))
       .flatMap(({ url }) => {
@@ -411,6 +366,7 @@ export function buildSite(config: DocsConfig, read: Read): Site {
     navigation,
     served,
     tabs: config.tabs ?? false,
+    ownFront: config.ownFront ?? false,
     resolve: (page, url) => lead(page, url).link,
     dead,
   };

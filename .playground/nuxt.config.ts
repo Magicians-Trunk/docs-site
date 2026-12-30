@@ -24,6 +24,8 @@ export default defineNuxtConfig({
   ...nuxt,
   extends: ['..'],
   modules: ['@nuxt/test-utils/module'],
+  // A first page of a site's own stays drawn while another tab shows, by this name.
+  app: { keepalive: { include: 'FrontPage' } },
   runtimeConfig: { docs },
   typescript: {
     // The crawl the sites' tests run mounts the app, so it type-checks with the app.

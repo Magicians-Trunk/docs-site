@@ -47,6 +47,15 @@ const serving = (readme: string, paths: string[]) => () =>
 const servingAt = (path: `/${string}/`) => () =>
   prerenderRoutes({ ...CONFIG, served: { [path]: '/built' } }, new Set(), () => '# Home', true);
 
+/** `nuxt generate`'s start, on a site whose one book, of a README with two sections, is set as `book`. */
+const naming = (book: Partial<DocsConfig['books'][string]>) => () =>
+  prerenderRoutes(
+    { ...CONFIG, books: { '': { ...CONFIG.books['']!, ...book } } },
+    new Set(),
+    (file) => (file === '/book/README.md' ? '# Home\n\n## One\n\n## Two' : undefined),
+    true,
+  );
+
 /** A route that `nuxt generate` could not write, as Nitro gives it. */
 const failed = (route: string, statusCode: number) => ({
   route,
@@ -173,6 +182,20 @@ describe('nuxt generate', () => {
     ).toThrow(
       'Two pages of the site are at /a: "In docs" of /book/docs/a.md, and "On top" of /book/a.md. Rename one of them.',
     );
+  });
+
+  it('stops when a file that a book names to split, or to hold whole, makes no such page', () => {
+    const whole = { path: 'all', title: 'All' };
+    expect(naming({ split: ['README.md', 'READ.md'] })).toThrow(
+      "The book at the path '' names READ.md in split, and no document of the book is that file.",
+    );
+    expect(naming({ split: true, whole: { 'READ.md': whole } })).toThrow(
+      "The book at the path '' names READ.md in whole, and splits no such document into pages.",
+    );
+    expect(naming({ split: false, whole: { 'README.md': whole } })).toThrow(
+      'names README.md in whole',
+    );
+    expect(naming({ split: ['README.md'], whole: { 'README.md': whole } })).not.toThrow();
   });
 
   it('stops when the releases follow a page the site does not have', () => {
