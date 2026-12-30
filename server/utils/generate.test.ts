@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { SEARCH_FILE } from '../../shared/docs.ts';
+import { SEARCH_FILE, SITEMAP_FILE } from '../../shared/docs.ts';
 import type { DocsConfig } from '../../shared/docs.ts';
 import { prerenderRoutes, servedAssets, stopOnNoRootPage } from './generate.ts';
 import type { Read } from './site.ts';
@@ -100,12 +100,16 @@ describe('the files that Nitro serves', () => {
 
 describe('nuxt generate', () => {
   it('writes search’s file with the pages, when every link leads somewhere', () => {
-    expect(generated('# Home\n\n## Part\n\nSee [the part](#part).')).toEqual(['/', SEARCH_FILE]);
+    expect(generated('# Home\n\n## Part\n\nSee [the part](#part).')).toEqual([
+      '/',
+      SEARCH_FILE,
+      SITEMAP_FILE,
+    ]);
   });
 
   it.each([
-    ['too, on a static build', true, ['/', '/a%20guide', SEARCH_FILE]],
-    ['on no build for a server', false, ['/', SEARCH_FILE]],
+    ['too, on a static build', true, ['/', '/a%20guide', SEARCH_FILE, SITEMAP_FILE]],
+    ['on no build for a server', false, ['/', SEARCH_FILE, SITEMAP_FILE]],
   ])('starts from the first page %s, when no book puts a page at /', (_, isStatic, expected) => {
     const books = { '/a guide': CONFIG.books['']! };
     const routes = new Set(['/']);
@@ -117,7 +121,7 @@ describe('nuxt generate', () => {
     const books = { '/guide': CONFIG.books['']! };
     const routes = new Set(['/']);
     prerenderRoutes({ ...CONFIG, books }, routes, () => undefined, true);
-    expect([...routes]).toEqual(['/', SEARCH_FILE]);
+    expect([...routes]).toEqual(['/', SEARCH_FILE, SITEMAP_FILE]);
   });
 
   it('stops when no page is at /, and says how to put one there', () => {
@@ -154,6 +158,20 @@ describe('nuxt generate', () => {
   it('stops on a link that leads nowhere, and names it', () => {
     expect(() => generated('# Home\n\nSee [gone](gone.md).')).toThrow(
       '1 link leads to no page or heading of the site:\n* / links gone.md: no page',
+    );
+  });
+
+  it('stops when two documents make a page at one path, and names both', () => {
+    const files: Record<string, string> = {
+      '/book/README.md': '# Home\n\n* [Docs](docs/a.md)\n* [Top](a.md)',
+      '/book/docs/a.md': '# In docs',
+      '/book/a.md': '# On top',
+    };
+    const books = { '': { ...CONFIG.books['']!, leaveOut: 'docs' } };
+    expect(() =>
+      prerenderRoutes({ ...CONFIG, books }, new Set(), (file) => files[file], true),
+    ).toThrow(
+      'Two pages of the site are at /a: "In docs" of /book/docs/a.md, and "On top" of /book/a.md. Rename one of them.',
     );
   });
 

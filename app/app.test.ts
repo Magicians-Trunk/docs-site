@@ -81,6 +81,9 @@ async function withHeadAt(route: string, shown = site) {
   return page;
 }
 
+/** The one address that the page gives a search engine. */
+const canonical = () => document.querySelector('link[rel=canonical]')?.getAttribute('href');
+
 /** The window's title once the page at `route` has drawn. */
 async function titleAt(route: string) {
   await withHeadAt(route);
@@ -177,6 +180,21 @@ describe('every page’s frame', () => {
       page.unmount();
     }
     expect(await titleAt('/')).toBe('Home');
+  });
+
+  it('titles the front page by the site alone, and gives each page its canonical address', async () => {
+    const named = { ...site, title: 'The app' };
+    await withHeadAt('/', named);
+    expect([document.title, canonical()]).toEqual(['The app', 'https://docs.test/']);
+    for (const page of mounted.splice(0)) {
+      page.unmount();
+    }
+    clearNuxtData();
+    await withHeadAt('/guide/step', named);
+    expect([document.title, canonical()]).toEqual([
+      'Step - The app',
+      'https://docs.test/guide/step/',
+    ]);
   });
 });
 
@@ -652,5 +670,36 @@ describe('a crawl of the site', () => {
     expect((await crawl(unserved)).broken).toContain('/guide/step -> /demo/');
     const misled = { ...site, resolve: () => '/missing' };
     expect((await crawl(misled)).broken).toContain('/ -> /missing');
+  });
+
+  it('reads each page as its own when the first page finishes after the crawl left it', async () => {
+    const nuxtApp = useNuxtApp();
+    const router = useRouter();
+    const left = Promise.withResolvers<void>();
+    const finished = Promise.withResolvers<void>();
+    const finishedAt: string[] = [];
+    const removers = [
+      nuxtApp.hook('page:start', () => left.promise),
+      nuxtApp.hook('page:finish', () => {
+        finishedAt.push(router.currentRoute.value.path);
+        finished.resolve();
+      }),
+      router.beforeEach(async (to) => {
+        if (to.path !== '/') {
+          left.resolve();
+          await finished.promise;
+        }
+      }),
+    ];
+    try {
+      const result = await crawl(site);
+      expect(finishedAt[0]).toBe('/');
+      expect(result.reached.toSorted()).toEqual(['/', '/guide/step', '/last']);
+      expect(result.broken).toEqual(['/guide/step -> #nope']);
+    } finally {
+      for (const remove of removers) {
+        remove();
+      }
+    }
   });
 });

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { createError, useFetch } from '#imports';
+import { createError } from '#imports';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UButton from '@nuxt/ui/components/Button.vue';
-import type { ReleasesReading, TocLink } from '../../shared/docs.ts';
+import { latestOf, releaseHeadings, useReleases } from '../composables/usePageHeadings.ts';
 import { useShownHeadings } from '../composables/useShownHeadings.ts';
 import { downloadLabel } from '../utils/download-label.ts';
 
@@ -13,29 +13,17 @@ import { downloadLabel } from '../utils/download-label.ts';
  * newest first, from its own notes. A pre-release offers its downloads only while there is no
  * release. Their headings follow the page's own in On this page.
  */
-const { data } = await useFetch<ReleasesReading>('/api/docs/releases', { key: 'docs-releases' });
+const { data } = await useReleases();
 if (!data.value) {
   // The server's error says why GitHub did not list them: in the terminal, and in the build.
   throw createError({ statusCode: 502, statusMessage: 'The releases failed to load', fatal: true });
 }
 const { releases, cask, anchors } = data.value;
-const latest = releases.find((each) => !each.prerelease) ?? releases[0];
-
-const headings: TocLink[] = latest
-  ? [
-      { id: anchors.download, text: 'Download', depth: 2 },
-      {
-        id: anchors.changes,
-        text: 'What changed',
-        depth: 2,
-        children: releases.map((each) => ({ id: each.id, text: each.name, depth: 3 })),
-      },
-    ]
-  : [];
+const latest = latestOf(data.value);
 /** What a heading's link to itself does. */
 const POINTS_AT_HEADING = "Points the page's address at this heading";
 const shown = useShownHeadings();
-shown.value = [...shown.value, ...headings];
+shown.value = [...shown.value, ...releaseHeadings(data.value)];
 </script>
 
 <template>

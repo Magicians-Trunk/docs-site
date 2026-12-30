@@ -3,7 +3,7 @@ import type { ButtonProps, ContentSearchItem } from '@nuxt/ui';
 import { computed, onMounted, shallowRef, useTemplateRef } from 'vue';
 import type { ButtonHTMLAttributes } from 'vue';
 import { withoutTrailingSlash } from 'ufo';
-import { createError, useAppConfig, useColorMode, useHead, useRoute } from '#imports';
+import { createError, navigateTo, useAppConfig, useColorMode, useHead, useRoute } from '#imports';
 import { ClientOnly, NuxtLink, NuxtPage } from '#components';
 import UBadge from '@nuxt/ui/components/Badge.vue';
 import UColorModeButton from '@nuxt/ui/components/color-mode/ColorModeButton.vue';
@@ -19,7 +19,9 @@ import { itemAt, packageAt, pageItemsOf } from './binder/page-items.ts';
 import DocsBinder from './components/DocsBinder.vue';
 import SearchEmpty from './components/SearchEmpty.vue';
 import { searchNavigationOf } from './composables/search-navigation.ts';
+import { usePageHeadings } from './composables/usePageHeadings.ts';
 import { useSearchFiles } from './composables/useSearchFiles.ts';
+import { useOpenTabs } from './composables/useOpenTabs.ts';
 import { useShownHeadings } from './composables/useShownHeadings.ts';
 import { useSiteMap } from './composables/useSiteMap.ts';
 import { linkSays } from './utils/link-says.ts';
@@ -29,7 +31,8 @@ import { linkSays } from './utils/link-says.ts';
  * frame, a title bar with the site's name as a link home, the version of the package that the page
  * documents, search and the light or dark switch, the site's pages in Pages, the page, and its
  * headings in On this page. Every word in it is a heading of the site's own documents, the name of a
- * control or a package, a version, or what search found. The page's one tooltip shows each control's
+ * control or a package, a version, or what search found. On a site that keeps its open pages in tabs,
+ * each has a tab beside the first page's. The page's one tooltip shows each control's
  * `title`, as in every app of The Trunk.
  */
 const { data } = await useSiteMap();
@@ -48,18 +51,36 @@ const route = useRoute();
 const items = pageItemsOf(site.navigation);
 /** The navigation as search reads it. */
 const searchNavigation = searchNavigationOf(site.navigation);
-const pageTitle = computed(
-  () => itemAt(items, withoutTrailingSlash(route.path))?.title ?? site.title,
-);
+/** The title of the page at `path`, or the site's name where no page is. */
+const titleOf = (path: string) => itemAt(items, path)?.title ?? site.title;
+const pageTitle = computed(() => titleOf(withoutTrailingSlash(route.path)));
 /** The package that the page that shows documents, which its book names. */
 const documented = computed(() => packageAt(items, withoutTrailingSlash(route.path)));
+/** The path of the first page, whose tab stays. */
+const FRONT = '/';
 /** The package of the first page, which the site's own name stands for. */
-const sitePackage = packageAt(items, '/');
+const sitePackage = packageAt(items, FRONT);
 useHead({
   meta: () => (documented.value ? [{ name: VERSION_META, content: documented.value.version }] : []),
 });
+/** The open pages and their tabs, on a site that keeps them. */
+const open = site.tabs
+  ? useOpenTabs(FRONT, (path) => itemAt(items, path) !== undefined)
+  : undefined;
+const openPages = computed(
+  () =>
+    open && {
+      label: 'Open pages',
+      active: open.current.value,
+      tabs: open.tabs.value.map((path) => {
+        const title = titleOf(path);
+        return { id: path, title, says: `Shows ${title}`, closable: path !== FRONT };
+      }),
+    },
+);
 /** The headings of the page that shows, as the page gives them, which On this page lists. */
 const headings = useShownHeadings();
+headings.value = await usePageHeadings(withoutTrailingSlash(route.path), site);
 
 /**
  * The icon-only buttons say in their tooltips what they do. Nuxt UI types a button by its props
@@ -116,6 +137,9 @@ const CONTENTS = {
       :page="pageTitle"
       :page-shows="`Shows ${pageTitle}`"
       :contents-panel="CONTENTS"
+      :open-pages="openPages"
+      @activate="navigateTo"
+      @close="open?.close($event)"
     >
       <template #name>
         <div class="flex min-w-0 items-center gap-2 text-xs">
@@ -159,7 +183,7 @@ const CONTENTS = {
       <template #contents>
         <UContentToc
           v-if="headings.length > 0"
-          class="docs-headings"
+          class="docs-headings mx-0 px-1 sm:mx-0 sm:px-1"
           :links="headings"
           highlight
           open

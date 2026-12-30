@@ -1,9 +1,10 @@
 import { join, posix, resolve } from 'node:path';
 import type { PrerenderRoute } from 'nitropack/types';
 import { withoutTrailingSlash } from 'ufo';
-import { SEARCH_FILE } from '../../shared/docs.ts';
+import { SEARCH_FILE, SITEMAP_FILE } from '../../shared/docs.ts';
 import type { DocsConfig } from '../../shared/docs.ts';
-import { buildSite, deadLinksError } from './site.ts';
+import { deadLinksError, sharedPathError } from './site-errors.ts';
+import { buildSite } from './site.ts';
 import type { Read, Site } from './site.ts';
 
 /**
@@ -68,12 +69,12 @@ function servedError(config: DocsConfig, site: Site, read: Read): Error | undefi
 export type LoadedConfig = Omit<DocsConfig, 'books'> & Partial<Pick<DocsConfig, 'books'>>;
 
 /**
- * Adds search's file to the routes `nuxt generate` starts from, since no link names it. On a
- * static build it adds the first page too when no page is at `/`, since a redirect there holds no
- * link to crawl. A build for a server renders each page as a reader opens it. It throws
- * before any page is written when the site names no books, when a link on the site leads to no
- * page or heading, when it can't serve files at a path that the site names, or when the releases
- * follow a page the site does not have.
+ * Adds search's file and the sitemap to the routes `nuxt generate` starts from, since no link names
+ * them. On a static build it adds the first page too when no page is at `/`, since a redirect there
+ * holds no link to crawl. A build for a server renders each page as a reader opens it. It throws
+ * before any page is written when the site names no books, when two pages are at one path, when a
+ * link on the site leads to no page or heading, when it can't serve files at a path that the site
+ * names, or when the releases follow a page the site does not have.
  */
 export function prerenderRoutes(
   loaded: LoadedConfig | undefined,
@@ -94,7 +95,7 @@ export function prerenderRoutes(
   }
   const config = { ...loaded, books };
   const site = buildSite(config, read);
-  const error = deadLinksError(site) ?? servedError(config, site, read);
+  const error = sharedPathError(site) ?? deadLinksError(site) ?? servedError(config, site, read);
   if (error) {
     throw error;
   }
@@ -109,6 +110,7 @@ export function prerenderRoutes(
     routes.add(encodeURI(first.route));
   }
   routes.add(SEARCH_FILE);
+  routes.add(SITEMAP_FILE);
 }
 
 /** The status of a path that has no page. */

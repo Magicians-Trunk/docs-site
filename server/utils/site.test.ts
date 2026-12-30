@@ -1,8 +1,9 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import type { DocsConfig } from '../../shared/docs.ts';
-import { buildSite, deadLinksError, inOrder } from './site.ts';
-import { anchorsOf, pageReading, searchFiles, siteMap } from './site-pages.ts';
+import { deadLinksError } from './site-errors.ts';
+import { buildSite, inOrder } from './site.ts';
+import { anchorsOf, pageReading, searchFiles, siteMap, sitemap } from './site-pages.ts';
 
 /** A compile's documents, by their full paths. */
 const FILES: Record<string, string> = {
@@ -67,6 +68,37 @@ describe('a site’s pages', () => {
       ['/notes/notes', 'notes'],
       ['/one', 'Only'],
     ]);
+  });
+
+  it('put a front file at the path of its book, and leave out the folder that the book names', () => {
+    const files: Record<string, string> = {
+      '/app/landing.md': '# Welcome\n\nSee [the article](article.md).',
+      '/app/article.md': '# Article\n\nBack to [the front](landing.md).',
+      '/app/README.md': '# Guide\n\n* [Install](docs/install.md)\n* [More](more.md)',
+      '/app/docs/install.md': '# Install\n\nSee [the guide](../README.md).',
+      '/app/more.md': '# More',
+    };
+    const made = buildSite(
+      {
+        origin: 'https://docs.test',
+        title: 'App',
+        books: {
+          '': { root: '/app', entries: ['landing.md'], split: false, front: 'landing.md' },
+          '/docs': { root: '/app', entries: ['README.md'], split: false, leaveOut: 'docs' },
+        },
+      },
+      (file) => files[file],
+    );
+    expect(made.title).toBe('App');
+    expect(made.pages.map((each) => each.route)).toEqual([
+      '/',
+      '/article',
+      '/docs',
+      '/docs/install',
+      '/docs/more',
+    ]);
+    expect(made.dead).toEqual([]);
+    expect(made.navigation.map((each) => each.path)).toEqual(['/', '/article', '/docs']);
   });
 
   it('keep the order that a document lists them in, whatever the listed ones link', () => {
@@ -364,6 +396,28 @@ describe('what every page shows of the site', () => {
       navigation: serving.navigation,
       served: ['/app/demo/'],
     });
+  });
+
+  it('lists each page for search engines at its full address, with what XML and an address escape', () => {
+    const made = buildSite(
+      { ...CONFIG, books: { '/a & b': { root: '/one', entries: ['README.md'], split: true } } },
+      read,
+    );
+    expect(sitemap(made)).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <url><loc>https://docs.test/a%20&amp;%20b/</loc></url>',
+        '</urlset>',
+        '',
+      ].join('\n'),
+    );
+    expect(sitemap(site).match(/<loc>/g)).toHaveLength(site.pages.length);
+    expect(sitemap(site)).toContain('<loc>https://docs.test/</loc>');
+  });
+
+  it('says that its open pages stay in tabs, when they do', () => {
+    expect(siteMap(buildSite({ ...CONFIG, tabs: true }, read))).toMatchObject({ tabs: true });
   });
 
   it('names the page its releases follow, when the site lists them', () => {

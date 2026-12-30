@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, useTemplateRef } from 'vue';
 import { withoutTrailingSlash } from 'ufo';
-import { createError, navigateTo, useFetch, useHead, useRoute } from '#imports';
+import { createError, navigateTo, useHead, useRoute } from '#imports';
 import UContentSurround from '@nuxt/ui/components/content/ContentSurround.vue';
 import USeparator from '@nuxt/ui/components/Separator.vue';
 import { leadsToServed } from '../../shared/docs.ts';
-import type { NavItem, PageReading } from '../../shared/docs.ts';
+import type { NavItem } from '../../shared/docs.ts';
 import DocsReleases from '../components/DocsReleases.vue';
+import { usePage } from '../composables/usePageHeadings.ts';
+import { useScrollPlaces } from '../composables/useScrollPlaces.ts';
 import { useShownHeadings } from '../composables/useShownHeadings.ts';
 import { useSiteMap } from '../composables/useSiteMap.ts';
 import { showHeading } from '../utils/heading.ts';
@@ -23,10 +25,7 @@ import { showHeading } from '../utils/heading.ts';
 const route = useRoute();
 const path = withoutTrailingSlash(route.path);
 const site = (await useSiteMap()).data.value!;
-const { data: page, error } = await useFetch<PageReading>('/api/docs/page', {
-  query: { path },
-  key: `docs-page-${path}`,
-});
+const { data: page, error } = await usePage(path);
 // A page that the server could not read is no page that the site has not got.
 if (error.value && error.value.statusCode !== 404) {
   const { statusCode, statusMessage } = error.value;
@@ -36,9 +35,12 @@ if (!page.value) {
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true });
 }
 
-const { title, toc, surround } = page.value;
+const { title, address, toc, surround } = page.value;
 useShownHeadings().value = toc;
-useHead({ title: title === site.title ? title : `${title} - ${site.title}` });
+useHead({
+  title: path === '/' || title === site.title ? site.title : `${title} - ${site.title}`,
+  link: [{ rel: 'canonical', href: address }],
+});
 
 /**
  * The pages before and after, in the two places Nuxt UI's links take them, either left empty, each
@@ -53,8 +55,22 @@ if (after) {
   around[1] = { ...after, says: 'Opens the page after this one' };
 }
 
-// A link to one of its headings opens the page at that heading.
-onMounted(() => route.hash && showHeading(route.hash));
+const article = useTemplateRef('article');
+const places = useScrollPlaces();
+/** Keeps how far down the page the reader is, for when its tab shows again. */
+function scrolled() {
+  places.value[path] = article.value!.scrollTop;
+}
+
+/** A link to one of its headings opens the page at that heading, and a tab shows its page as it was. */
+function showPlace() {
+  if (route.hash) {
+    showHeading(route.hash);
+  } else if (site.tabs) {
+    article.value!.scrollTop = places.value[path] ?? 0;
+  }
+}
+onMounted(showPlace);
 
 /**
  * Opens a link to the site's own page in place. Any other link opens as links do, and so does one
@@ -75,7 +91,12 @@ function follow(event: MouseEvent) {
 </script>
 
 <template>
-  <article v-if="page" class="min-h-0 flex-1 overflow-auto">
+  <article
+    v-if="page"
+    ref="article"
+    class="min-h-0 flex-1 overflow-auto"
+    @scroll.passive="scrolled"
+  >
     <div class="page doc-body">
       <!-- Sanitized on the server, from the document the compile wrote. -->
       <!-- eslint-disable-next-line vue/no-v-html -->

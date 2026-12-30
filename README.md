@@ -65,6 +65,12 @@ Each key of `books` is the path that the book's pages are under on the site. An 
 * `entries` - the files that the book starts from, relative to `root`, in order.
 * `split` - whether each file of the book becomes several pages, one for each heading.
 * `package` - the folder of the package that the book documents, as the site installs it. Each page of the book then shows the version in the `package.json` there. A book without this setting shows no version, and neither does one whose folder has no `package.json`.
+* `front` - the file whose page is at the book's own path, where that isn't a `README.md`.
+* `leaveOut` - a folder of `root` that the paths of its pages leave out. With `docs`, the page of `docs/install.md` is at `install` under the book's path. `nuxt generate` stops when two pages are then at one path, and names both.
+
+The site takes its name from the title of its first page. Set `title` beside `books` in `runtimeConfig.docs` to give it another.
+
+A site can keep the pages that a reader opens in tabs, with `tabs: true` beside `books`. See Tabs, in How the pages show.
 
 A site that ships an app can list the app's releases, with `releases` beside `books` in `runtimeConfig.docs`. It has these settings:
 
@@ -88,7 +94,9 @@ The path starts and ends with a slash. A relative folder resolves from the folde
 * Addresses - each page opens by its own address on a static host, with or without a slash at its end.
 * Frame - each page shows in the reader frame that GrimSpec's Help shows its pages in (see: @magicians/ui, MagiciansReader). The title bar holds the site's name, which links to the first page, search, and the light or dark switch. On this page is a panel beside the page, and lists its headings.
 * Version - the title bar shows the version of the package that the page documents, after the site's name. The package's name comes before the version, unless the site's first page documents the same package. A machine reads the version from the page's HTML, in `<meta name="docsearch:version">`.
+* Search engines - each page names its full address, from `origin`, as its canonical address. `nuxt generate` writes `sitemap.xml`, which lists the address of each page.
 * Search - search finds each page, and each heading on a page. It loads what it looks through once, the first time the reader opens it, so no page carries it. When the load fails, search says so, and the next open tries again.
+* Tabs - on a site that sets `tabs`, each open page has a tab, and the page's address brings its tab in front. The first page's tab is always the first, and never closes. A page that opens from the first page gets a tab beside it. From any other page, the next page takes the place of the page in front, as a document does in GrimSpec. A page that is open already only shows, where the reader left it. The tabs last for the browser session. Without JavaScript, each page shows with its own tab beside the first one's, and its links work.
 * Pages - the site's pages show as GrimSpec's binder shows a project. Each section is folded until the reader opens it. The folds stay as the reader left them, from page to page and after a reload, for the browser session. A page opens the sections that hold it.
 * Keys - Pages takes the tree's keys (see: @magicians/ui, useTreeKeys). Up and Down move the focus through the rows, and Return or Space opens the page. On a Mac, Option-Up and Option-Down go to the first and last row, and Home and End scroll Pages to its top and bottom and leave the focus where it is. On any other system, Home and End go to the first and last row. Right unfolds a section, or goes into one that is open already. Left folds a section, or goes up to the section that holds the row. A name's first letters, typed, go to its row. On a Mac, Option with Right or Left unfolds or folds a section and everything in it. On any other system, * unfolds every section beside the row.
 * Titles - a page's title is its top heading. A page with none takes the title that its table of contents lists it by.

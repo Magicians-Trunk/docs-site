@@ -1,8 +1,10 @@
-import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, posix, resolve } from 'node:path';
 import type { Root, RootContent } from 'mdast';
 import { withoutTrailingSlash } from 'ufo';
 import { leadsToServed } from '../../shared/docs.ts';
 import type { Book, DocsConfig, DocumentedPackage, NavItem } from '../../shared/docs.ts';
+import { routeOf, within } from './book-route.ts';
+import type { Placed } from './book-route.ts';
 import { anchor, linksOf, parse, textOf } from './markdown.ts';
 import type { Anchor } from './markdown.ts';
 
@@ -53,11 +55,15 @@ export interface DeadLink {
  * each link that leads nowhere.
  */
 export interface Site {
+  /** The site's own address, with no path. */
+  origin: string;
   title: string;
   pages: Page[];
   navigation: NavItem[];
   /** The paths that the site serves and that are no page. */
   served: string[];
+  /** Whether the pages that a reader opens stay in tabs. */
+  tabs: boolean;
   /** Every page's link as it resolves, or `null` where it names nothing on the site. */
   resolve: (page: Page, url: string) => string | null;
   dead: DeadLink[];
@@ -114,9 +120,6 @@ function split(url: string): [string, string] {
   return at < 0 ? [url, ''] : [url.slice(0, at), decoded(url.slice(at + 1), decodeURIComponent)];
 }
 
-/** Whether `file` is `folder` or under it. */
-const within = (folder: string, file: string) => !relative(folder, file).startsWith('..');
-
 /** The file a relative link from `from` names, or nothing for a link elsewhere. */
 function fileLinked(from: string, url: string): string | undefined {
   const [path] = split(url);
@@ -156,17 +159,6 @@ function documentsOf(book: Book, read: Read): Found[] {
     visit(join(book.root, entry));
   }
   return [...found.values()];
-}
-
-/** A book, with the path its pages are under. */
-interface Placed extends Book {
-  route: string;
-}
-
-/** A document's path on the site: its path in the book, where a README stands for its folder. */
-function routeOf(book: Placed, file: string): string {
-  const path = relative(book.root, file).split(sep).join('/').replace(/\.md$/, '');
-  return withoutTrailingSlash(posix.join('/', book.route, path.replace(/(^|\/)README$/, '')));
 }
 
 /** The heading level a document splits into pages at: the shallowest it uses more than once. */
@@ -413,25 +405,13 @@ export function buildSite(config: DocsConfig, read: Read): Site {
   );
 
   return {
-    title: pages[0]?.title ?? '',
+    origin,
+    title: config.title ?? pages[0]?.title ?? '',
     pages,
     navigation,
     served,
+    tabs: config.tabs ?? false,
     resolve: (page, url) => lead(page, url).link,
     dead,
   };
-}
-
-/**
- * Why `nuxt generate` stops: each link of the site that leads to no page or heading, with the page
- * it is on. A link that leads nowhere shows as its text, so a reader could not follow it.
- */
-export function deadLinksError(site: Site): Error | undefined {
-  const { dead } = site;
-  if (dead.length === 0) {
-    return undefined;
-  }
-  const count = dead.length === 1 ? '1 link leads' : `${dead.length} links lead`;
-  const lines = dead.map(({ route, url, reason }) => `* ${route} links ${url}: ${reason}`);
-  return new Error([`${count} to no page or heading of the site:`, ...lines].join('\n'));
 }

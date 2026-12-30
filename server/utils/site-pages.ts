@@ -1,6 +1,6 @@
 /** What the site serves of its pages: the map every page shows, search, and a page to read. */
 
-import { withoutTrailingSlash } from 'ufo';
+import { withoutTrailingSlash, withTrailingSlash } from 'ufo';
 import type { PageReading, SearchFile, SiteMap, TocLink } from '../../shared/docs.ts';
 import { lifted, render, textOf } from './markdown.ts';
 import { inOrder } from './site.ts';
@@ -61,17 +61,39 @@ function searchFilesOf(page: Page): SearchFile[] {
 
 /**
  * What every page shows of the site, with the paths it serves that are no page, when it names any,
- * and the page that its releases follow, on a site that lists them.
+ * whether it keeps its open pages in tabs, and the page that its releases follow, on a site that
+ * lists them.
  */
 export const siteMap = (site: Site, releases?: string): SiteMap => ({
   title: site.title,
   navigation: site.navigation,
   ...(site.served.length === 0 ? {} : { served: site.served }),
+  ...(site.tabs ? { tabs: true } : {}),
   ...(releases === undefined ? {} : { releases }),
 });
 
 /** Every page and section of the site, as search finds them. */
 export const searchFiles = (site: Site): SearchFile[] => site.pages.flatMap(searchFilesOf);
+
+/**
+ * A page's full address, with the slash at its end that a static host sends a reader to, since each
+ * page is the `index.html` of a folder there.
+ */
+const addressOf = (site: Site, route: string) => site.origin + encodeURI(withTrailingSlash(route));
+
+/** `text` as XML holds it. */
+const inXml = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+/** The site's sitemap: its pages, for search engines. */
+export const sitemap = (site: Site): string =>
+  [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...site.pages.map(({ route }) => `  <url><loc>${inXml(addressOf(site, route))}</loc></url>`),
+    '</urlset>',
+    '',
+  ].join('\n');
 
 /** The page at `route`, or nothing when the site has none. */
 export function pageReading(site: Site, route: string): PageReading | undefined {
@@ -84,6 +106,7 @@ export function pageReading(site: Site, route: string): PageReading | undefined 
   const at = order.findIndex((each) => each.path === path);
   return {
     title: page.title,
+    address: addressOf(site, page.route),
     html: render(page.source.root, page.nodes, page.lift, (url) => site.resolve(page, url)),
     toc: tocOf(page),
     surround: [order[at - 1] ?? null, order[at + 1] ?? null],

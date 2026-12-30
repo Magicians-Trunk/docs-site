@@ -27,7 +27,7 @@ export default createVitestConfig({
     coverage: {
       include: ['app/**/*.{ts,vue}', 'server/**/*.ts', 'shared/**/*.ts', 'testing/**/*.ts'],
       // Nitro glue: each route reads the site the config names and hands it to the tested helpers.
-      exclude: ['**/*.test.ts', 'server/api/**'],
+      exclude: ['**/*.test.ts', 'server/{api,routes}/**'],
     },
   },
 });

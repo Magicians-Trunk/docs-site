@@ -1,4 +1,5 @@
 import { defineNuxtConfig } from 'nuxt/config';
+import { nuxt } from '@magicians/config/nuxt';
 import { fileURLToPath } from 'node:url';
 import type { DocsConfig } from '../shared/docs.ts';
 
@@ -20,6 +21,7 @@ const docs: DocsConfig = {
 
 /** Test and build host for the layer. Dev-only modules live here, so the sites never inherit them. */
 export default defineNuxtConfig({
+  ...nuxt,
   extends: ['..'],
   modules: ['@nuxt/test-utils/module'],
   runtimeConfig: { docs },

@@ -1,0 +1,222 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
+import type { VueWrapper } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+  clearError,
+  clearNuxtData,
+  clearNuxtState,
+  useError,
+  useNuxtApp,
+  useRouter,
+} from '#imports';
+import { buildSite } from '../server/utils/site.ts';
+import { serve } from '../testing/crawl.ts';
+import App from './app.vue';
+
+const FILES: Record<string, string> = {
+  '/book/README.md': '# Home\n\n* [One](one.md)\n* [Two](two.md)\n* [Three](three.md)',
+  '/book/one.md': '# One\n\n## Part\n\nSee [two](two.md).',
+  '/book/two.md': '# Two',
+  '/book/three.md': '# Three',
+};
+const site = buildSite(
+  {
+    origin: 'https://docs.test',
+    tabs: true,
+    books: { '': { root: '/book', entries: ['README.md'], split: false } },
+  },
+  (file) => FILES[file],
+);
+
+/** Where the browser's session keeps the open tabs. */
+const KEPT = 'docs-tabs';
+
+/** What the site itself keeps while its page is open, and a reload forgets. */
+const OWN_STATE = [KEPT, 'docs-scroll-places', 'docs-pages-closed', 'docs-pages-opened'];
+
+let mounted: VueWrapper | undefined;
+
+/** The site, opened at `route`, as a full load of the page opens it. */
+async function at(route: string) {
+  close();
+  serve(site);
+  mounted = await mountSuspended(App, { route, attachTo: document.body });
+  await flushPromises();
+}
+
+/** Closes the site, and forgets all but what the browser's session keeps. */
+function close() {
+  mounted?.unmount();
+  mounted = undefined;
+  clearNuxtData();
+  clearNuxtState(OWN_STATE);
+}
+
+/** What a storage that the browser turned off does. */
+function refuse() {
+  throw new Error('The storage is turned off');
+}
+
+afterEach(() => {
+  close();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+const bar = () => mounted!.find('[role=tablist][aria-label="Open pages"]');
+/** The open pages, with a star on the one that shows. */
+const tabs = () =>
+  bar()
+    .findAll('[role=tab]')
+    .map((tab) => `${tab.text()}${tab.attributes('aria-selected') === 'true' ? '*' : ''}`);
+const tabOf = (title: string) =>
+  bar()
+    .findAll<HTMLElement>('[role=tab]')
+    .find((tab) => tab.text() === title)!;
+/** The scroll box of the page that shows. */
+const article = () => mounted!.find('article').element;
+/** Does `act`, which opens the page at `route`, and waits until that page has drawn. */
+async function opening(route: string, act: () => Promise<unknown>) {
+  const nuxtApp = useNuxtApp();
+  const drawn = new Promise<void>((resolve) => {
+    const off = nuxtApp.hook('page:finish', () => {
+      if (useRouter().currentRoute.value.path === route) {
+        off();
+        resolve();
+      }
+    });
+  });
+  await act();
+  await drawn;
+  await flushPromises();
+}
+const go = (route: string) => opening(route, () => useRouter().push(route));
+const press = (title: string, key: string) => tabOf(title).trigger('keydown', { key });
+
+describe('the open pages', () => {
+  it('are the first page alone at its address, and any other page beside it at its own', async () => {
+    await at('/');
+    expect(tabs()).toEqual(['Home*']);
+    await at('/two');
+    expect(tabs()).toEqual(['Home', 'Two*']);
+    expect(tabOf('Two').attributes('title')).toBe('Shows Two');
+  });
+
+  it('gain a tab for a page that opens from the first, and swap the tab of any other', async () => {
+    await at('/');
+    await go('/one');
+    await go('/two');
+    expect(tabs()).toEqual(['Home', 'Two*']);
+    await go('/');
+    await go('/three');
+    expect(tabs()).toEqual(['Home', 'Three*', 'Two']);
+    await go('/two');
+    expect(tabs()).toEqual(['Home', 'Three', 'Two*']);
+  });
+
+  it('go to the address of the tab that the reader chooses', async () => {
+    await at('/one');
+    await opening('/', () => press('One', 'Home'));
+    expect(useRouter().currentRoute.value.path).toBe('/');
+    expect(tabs()).toEqual(['Home*', 'One']);
+  });
+
+  it('show the page beside the one that closes, and never close the first', async () => {
+    await at('/one');
+    await go('/');
+    await go('/two');
+    expect(tabs()).toEqual(['Home', 'Two*', 'One']);
+    await opening('/one', () => press('Two', 'Delete'));
+    expect(tabs()).toEqual(['Home', 'One*']);
+    await opening('/', () => press('One', 'Delete'));
+    expect(tabs()).toEqual(['Home*']);
+    await press('Home', 'Delete');
+    expect(tabs()).toEqual(['Home*']);
+  });
+
+  it('give the focus to the tab that shows, once the one that had it closes', async () => {
+    await at('/one');
+    tabOf('One').element.focus();
+    await opening('/', () => press('One', 'Delete'));
+    expect(document.activeElement).toBe(tabOf('Home').element);
+  });
+
+  it('leave the focus where it is, when it is on no tab', async () => {
+    await at('/one');
+    const link = mounted!.find<HTMLElement>('[data-slot=title-bar] a');
+    link.element.focus();
+    await opening('/', () => press('One', 'Delete'));
+    expect(document.activeElement).toBe(link.element);
+  });
+
+  it('follow Back and Forward, to an open page and to one whose tab another took', async () => {
+    await at('/');
+    await go('/one');
+    await go('/two');
+    await opening('/one', async () => useRouter().back());
+    expect(tabs()).toEqual(['Home', 'One*']);
+    await opening('/', async () => useRouter().back());
+    expect(tabs()).toEqual(['Home*', 'One']);
+    await opening('/one', async () => useRouter().forward());
+    expect(tabs()).toEqual(['Home', 'One*']);
+    await opening('/two', async () => useRouter().forward());
+    expect(tabs()).toEqual(['Home', 'Two*']);
+  });
+
+  it('close behind the page that shows, and leave it', async () => {
+    await at('/one');
+    await go('/');
+    await press('One', 'Delete');
+    expect(tabs()).toEqual(['Home*']);
+    expect(useRouter().currentRoute.value.path).toBe('/');
+  });
+
+  it('come back after a reload, without a page that the site no longer has', async () => {
+    sessionStorage.setItem(KEPT, JSON.stringify(['/', '/one', '/gone', 7, '/one']));
+    await at('/two');
+    expect(tabs()).toEqual(['Home', 'Two*', 'One']);
+    expect(JSON.parse(sessionStorage.getItem(KEPT)!)).toEqual(['/', '/two', '/one']);
+  });
+
+  it('start anew where the session keeps something else, or its storage refuses', async () => {
+    sessionStorage.setItem(KEPT, '{}');
+    await at('/one');
+    expect(tabs()).toEqual(['Home', 'One*']);
+    vi.stubGlobal('sessionStorage', { getItem: refuse, setItem: refuse });
+    await at('/two');
+    expect(tabs()).toEqual(['Home', 'Two*']);
+  });
+
+  it('stay as they are at an address that is no page', async () => {
+    await at('/one');
+    await useRouter()
+      .push('/gone')
+      .catch(() => {});
+    await flushPromises();
+    expect(JSON.parse(sessionStorage.getItem(KEPT)!)).toEqual(['/', '/one']);
+  });
+
+  it('leave out an address that is no page, also on a full load', async () => {
+    sessionStorage.setItem(KEPT, JSON.stringify(['/', '/one']));
+    await at('/gone');
+    expect(useError().value).toMatchObject({ statusCode: 404 });
+    expect(JSON.parse(sessionStorage.getItem(KEPT)!)).toEqual(['/', '/one']);
+    await clearError();
+  });
+});
+
+describe('a page in a tab', () => {
+  it('shows where the reader left it, and at its top once its tab closed', async () => {
+    await at('/one');
+    article().scrollTop = 40;
+    await mounted!.find('article').trigger('scroll');
+    await go('/');
+    expect(article().scrollTop).toBe(0);
+    await go('/one');
+    expect(article().scrollTop).toBe(40);
+    await opening('/', () => press('One', 'Delete'));
+    await go('/one');
+    expect(article().scrollTop).toBe(0);
+  });
+});

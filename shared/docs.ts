@@ -10,6 +10,13 @@ export interface Book {
   entries: string[];
   /** Whether each file is split into pages at its headings, as a README that holds a whole guide. */
   split: boolean;
+  /** The file, relative to `root`, whose page is at the book's own path, as a `README.md`'s is. */
+  front?: string;
+  /**
+   * A folder of `root` that the paths of its pages leave out: with `docs`, the page of
+   * `docs/install.md` is at `install` under the book's path.
+   */
+  leaveOut?: string;
   /**
    * The folder of the package that the book documents, as the site installs it. Each page of the
    * book shows the version in the `package.json` there. A book without this setting shows none.
@@ -36,6 +43,8 @@ export const VERSION_META = 'docsearch:version';
 export interface DocsConfig {
   origin: string;
   books: Record<string, Book>;
+  /** The site's name. A site without this setting takes the title of its first page. */
+  title?: string;
   /**
    * What the site serves that is no page of it, such as the static build of an app: each folder of
    * files, by the path that its files are under. The path starts and ends with a slash, since the
@@ -43,6 +52,11 @@ export interface DocsConfig {
    * the working directory, as a book's `root` does.
    */
   served?: Record<`/${string}/`, string>;
+  /**
+   * Whether the site keeps the pages that a reader opens in tabs. The first page's tab is always the
+   * first, and stays. A site without this setting has one tab, for the page that shows.
+   */
+  tabs?: boolean;
   /** Where the site's app is released. A site without this setting lists no releases. */
   releases?: ReleasesConfig;
 }
@@ -57,6 +71,9 @@ export interface ReleasesConfig {
   page: string;
   cask?: string;
 }
+
+/** Where the list of the site's pages for search engines is, as its `robots.txt` or an engine names it. */
+export const SITEMAP_FILE = '/sitemap.xml';
 
 /** Where search's one file is: `nuxt generate` writes it, and search loads it. */
 export const SEARCH_FILE = '/api/docs/search.json';
@@ -102,6 +119,8 @@ export interface SiteMap {
   navigation: NavItem[];
   /** The paths that the site serves and that are no page, on a site that names any. */
   served?: string[];
+  /** Whether the pages that a reader opens stay in tabs, on a site that keeps them. */
+  tabs?: boolean;
   /** The path of the page that the releases follow, on a site that lists them. */
   releases?: string;
 }
@@ -116,6 +135,8 @@ export const leadsToServed = (served: string[] | undefined, href: string): boole
 /** One page: its title, its HTML, its headings, and the pages before and after it. */
 export interface PageReading {
   title: string;
+  /** Its full address, which a search engine takes as the page's one address. */
+  address: string;
   html: string;
   toc: TocLink[];
   surround: [NavItem | null, NavItem | null];
