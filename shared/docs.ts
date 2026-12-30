@@ -88,10 +88,11 @@ export interface DocsConfig {
 /**
  * Where a site's app is released: the GitHub repository whose GitHub Releases hold its packages and
  * notes, as `owner/name`, and the Homebrew cask that installs it, when there is one. The releases
- * show after the page at `page`, the path of a page of the site.
+ * show after the page at `page`, the path of a page of the site. An app with no public repository
+ * names none, and the page then says that there is no release.
  */
 export interface ReleasesConfig {
-  repository: string;
+  repository?: string;
   page: string;
   cask?: string;
 }

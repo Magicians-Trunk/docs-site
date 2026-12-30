@@ -1,7 +1,7 @@
 import { useNuxtApp, useRouter } from '#imports';
 import { nextTick } from 'vue';
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
-import App from '../app/app.vue';
+import DocsApp from '../app/app.vue';
 import { pageReading, searchFiles, siteMap } from '../server/utils/site-pages.ts';
 import type { Site } from '../server/utils/site.ts';
 import { leadsToServed, SEARCH_FILE } from '../shared/docs.ts';
@@ -46,9 +46,9 @@ async function open(route: string): Promise<void> {
  * each page, and renders every page whole, frame and all. The app mounts once, and each page opens
  * in it as a followed link opens it. A link to the site leads nowhere unless the site has its page,
  * and, when it names a heading, the page shows that heading. A link to a path that the site serves
- * and that is no page leads there.
+ * and that is no page leads there. A site with an `app.vue` of its own gives it as `App`.
  */
-export async function crawl(site: Site): Promise<Crawl> {
+export async function crawl(site: Site, App: typeof DocsApp = DocsApp): Promise<Crawl> {
   serve(site);
   const routes = new Set(site.pages.map((page) => page.route));
   const ids = new Map<string, Set<string>>();

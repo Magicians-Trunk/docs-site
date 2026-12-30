@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { downloadOf, readReleases, releaseReadings } from './releases.ts';
 import type { Fetch, GitHubRelease } from './releases.ts';
 
@@ -173,6 +173,12 @@ describe('reading the releases from GitHub', () => {
     await expect(readReleases({ ...CONFIG, repository: 'owner/gone' }, { get })).rejects.toThrow(
       'GitHub did not list the releases of owner/gone: 404 Not Found. Check that releases.repository in the site’s runtimeConfig.docs names a public repository.',
     );
+  });
+
+  it('has no release, and asks GitHub nothing, where the app names no repository', async () => {
+    const get = vi.fn<Fetch>();
+    expect(await readReleases({ page: '/download' }, { get })).toMatchObject({ releases: [] });
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('fails, and names the repository, when GitHub answers with no list', async () => {

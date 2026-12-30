@@ -152,22 +152,17 @@ const nextPage = (response: Response) =>
   /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1];
 
 /**
- * Every release of the repository that `config` names, from GitHub's API, page by page, with the
- * cask. Its anchors are new to the page whose anchors are `taken`. It throws when GitHub does not
+ * Every release of `repository`, from GitHub's API, page by page. It throws when GitHub does not
  * answer with the releases, so a site never shows an empty list in their place.
  */
-export async function readReleases(
-  config: ReleasesConfig,
-  { taken = [], get = fetch }: { taken?: string[]; get?: Fetch } = {},
-): Promise<ReleasesReading> {
+async function listedOn(repository: string, get: Fetch): Promise<GitHubRelease[]> {
   const failed = (why: string) =>
     new Error(
-      `GitHub did not list the releases of ${config.repository}: ${why}. ` +
+      `GitHub did not list the releases of ${repository}: ${why}. ` +
         'Check that releases.repository in the site’s runtimeConfig.docs names a public repository.',
     );
   const listed: GitHubRelease[] = [];
-  let url: string | undefined =
-    `https://api.github.com/repos/${config.repository}/releases?per_page=100`;
+  let url: string | undefined = `https://api.github.com/repos/${repository}/releases?per_page=100`;
   while (url !== undefined) {
     const response = await get(url, { headers: { accept: 'application/vnd.github+json' } }).catch(
       (error: unknown) => {
@@ -185,6 +180,18 @@ export async function readReleases(
     listed.push(...releases);
     url = nextPage(response);
   }
+  return listed;
+}
+
+/**
+ * The releases of the repository that `config` names, with the cask, or none where it names no
+ * repository. Their anchors are new to the page whose anchors are `taken`.
+ */
+export async function readReleases(
+  config: ReleasesConfig,
+  { taken = [], get = fetch }: { taken?: string[]; get?: Fetch } = {},
+): Promise<ReleasesReading> {
+  const listed = config.repository === undefined ? [] : await listedOn(config.repository, get);
   const reading = releaseReadings(listed, taken);
   return config.cask ? { ...reading, cask: config.cask } : reading;
 }

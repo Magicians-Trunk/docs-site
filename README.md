@@ -75,9 +75,11 @@ A site can keep the pages that a reader opens in tabs, with `tabs: true` beside 
 
 A site can draw its first page itself, with a page of its own for `/` and `ownFront: true` beside `books`. That page then has no On this page, and takes its room. Where the page stays drawn while another tab shows, `useKeptFocus` gives the focus to the page that it opens, and on the way back to the control that had it.
 
+That first page can bring panels of its own. Give the site an `app.vue` that draws the layer's `DocsFrame`, with the panels in `front-panels` and what fills them in the `front-panel` slot. A visitor folds and moves them as in any window of @magicians/ui.
+
 A site that ships an app can list the app's releases, with `releases` beside `books` in `runtimeConfig.docs`. It has these settings:
 
-* `repository` - the GitHub repository whose GitHub Releases hold the app, as `owner/name`.
+* `repository` - the GitHub repository whose GitHub Releases hold the app, as `owner/name`. An app with no public repository leaves it out, and the page then says that there is no published release.
 * `page` - the path of the page of the site that the releases follow.
 * `cask` - the Homebrew cask that installs the app, when there is one.
 

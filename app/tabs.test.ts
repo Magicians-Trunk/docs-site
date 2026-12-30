@@ -16,6 +16,7 @@ import { buildSite } from '../server/utils/site.ts';
 import type { DocsConfig } from '../shared/docs.ts';
 import { serve } from '../testing/crawl.ts';
 import App from './app.vue';
+import DocsFrame from './components/DocsFrame.vue';
 import { useKeptFocus } from './composables/useKeptFocus.ts';
 
 const FILES: Record<string, string> = {
@@ -256,6 +257,35 @@ describe("a first page of the site's own, which stays drawn", () => {
     expect(mounted!.find('[role=complementary]').exists()).toBe(false);
     await go('/one');
     expect(mounted!.find('[role=complementary]').text()).toContain('Part');
+  });
+
+  it('brings the panels that the site gives it, whose links give the focus to the page they open', async () => {
+    serve(own);
+    const download = {
+      id: 'download',
+      place: 'side' as const,
+      label: 'Download',
+      shows: 'Shows the downloads',
+      says: 'Brings back Download',
+      said: 'the downloads',
+    };
+    mounted = await mountSuspended(DocsFrame, {
+      route: '/',
+      attachTo: document.body,
+      props: { frontPanels: [download] },
+      slots: {
+        'front-panel': ({ id }: { id: string }) =>
+          h('a', { href: '/one', onClick: openOne }, `What ${id} holds`),
+      },
+    });
+    await flushPromises();
+    expect(mounted.find('[role=complementary]').text()).toContain('What download holds');
+    const inPanel = mounted.find<HTMLElement>('[role=complementary] a[href="/one"]');
+    inPanel.element.focus();
+    await opening('/one', () => inPanel.trigger('click'));
+    expect(mounted.find('[role=complementary]').text()).not.toContain('Download');
+    // The link went with its panel, so the focus goes to the page that it opened.
+    expect(document.activeElement).toBe(main());
   });
 
   it('gives the focus to the page that its link opens, and to the link on the way back', async () => {
