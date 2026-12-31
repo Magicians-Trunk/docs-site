@@ -4,6 +4,12 @@
   // none (see: typedoc.json).
   "extends": "./.playground/.nuxt/tsconfig.app.json",
   "compilerOptions": { "noEmit": true },
-  "include": ["app/**/*.ts", "server/utils/*.ts", "shared/*.ts", "testing/*.ts"],
+  "include": [
+    "app/**/*.ts",
+    "clones/clones.ts",
+    "server/utils/*.ts",
+    "shared/*.ts",
+    "testing/*.ts"
+  ],
   "exclude": ["**/*.test.ts"]
 }

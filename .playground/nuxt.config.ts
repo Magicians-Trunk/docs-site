@@ -31,9 +31,9 @@ export default defineNuxtConfig({
     // The crawl the sites' tests run mounts the app, so it type-checks with the app.
     tsConfig: { include: ['../../testing/**/*'] },
     nodeTsConfig: {
-      // The layer's own Vite+ and Vitest configs sit outside the playground, so Nuxt's node
-      // project would skip them.
-      include: ['../../vite.config.ts', '../../vitest.config.ts'],
+      // The layer's own Vite+ and Vitest configs and its clone step sit outside the playground, so
+      // Nuxt's node project would skip them.
+      include: ['../../vite.config.ts', '../../vitest.config.ts', '../../clones/**/*'],
     },
   },
 });

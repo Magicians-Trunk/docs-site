@@ -8,7 +8,7 @@ export default createVitestConfig({
         extends: true,
         test: {
           name: 'server',
-          include: ['server/**/*.test.ts'],
+          include: ['{clones,server}/**/*.test.ts'],
           environment: 'node',
         },
       },
@@ -25,9 +25,20 @@ export default createVitestConfig({
       }),
     ],
     coverage: {
-      include: ['app/**/*.{ts,vue}', 'server/**/*.ts', 'shared/**/*.ts', 'testing/**/*.ts'],
-      // Nitro glue: each route reads the site the config names and hands it to the tested helpers.
-      exclude: ['**/*.test.ts', 'server/{api,routes}/**'],
+      include: [
+        'app/**/*.{ts,vue}',
+        'clones/**/*.ts',
+        'server/**/*.ts',
+        'shared/**/*.ts',
+        'testing/**/*.ts',
+      ],
+      exclude: [
+        '**/*.test.ts',
+        // The command of the clone step, which runs git, vp and the network as it loads.
+        'clones/main.ts',
+        // Nitro glue: each route reads the site the config names and hands it to the tested helpers.
+        'server/{api,routes}/**',
+      ],
     },
   },
 });

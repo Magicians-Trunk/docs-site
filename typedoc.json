@@ -3,7 +3,13 @@
   "name": "@magicians/docs-site reference",
   // Each module that a site imports by its path. The components are Vue files, which TypeDoc can't
   // read. The routes, the app config and the router options are Nuxt's files, which no site imports.
-  "entryPoints": ["app/**/*.ts", "server/utils/*.ts", "shared/*.ts", "testing/*.ts"],
+  "entryPoints": [
+    "app/**/*.ts",
+    "clones/clones.ts",
+    "server/utils/*.ts",
+    "shared/*.ts",
+    "testing/*.ts"
+  ],
   "exclude": ["**/*.test.ts", "app/app.config.ts", "app/router.options.ts"],
   // The .vue files that a module imports have their types only in vue-tsc, so TypeDoc skips the
   // type check (see: tsconfig.typedoc.json).

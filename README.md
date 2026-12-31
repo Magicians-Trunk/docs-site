@@ -93,6 +93,14 @@ served: { '/app/demo/': '/path/to/the/build' },
 
 The path starts and ends with a slash. A relative folder resolves from the folder that the command runs in, as a book's `root` does. A link to it opens the folder's `index.html` as a full page load. The link keeps the slash, and can add a query or an anchor. The navigation and search leave the path out. `nuxt generate` stops when the folder has no `index.html`, and when a page of the site is at the path or under it. It also stops when the path has an empty, `.` or `..` part, and when the site's own files are there, such as at `/api/`. A link to any other path that is no page still stops it.
 
+A site can show the reference of a package that The Magicians Trunk publishes, though the npm package holds none. The clone step runs with jiti, since Node runs no TypeScript from `node_modules`. So add `jiti` to the site's own `devDependencies` first. Then run the step in the site's folder before `nuxt generate`:
+
+```
+jiti ./node_modules/@magicians/docs-site/clones/main.ts scriv-tools
+```
+
+It takes the names of packages that the site installs. It clones each package into `clones/`, at the tag of the installed version, and writes its reference there. It stops when the tag is not at the commit that npm's provenance names for that version. It also stops when another workflow than `.github/workflows/release.yml` built it. With `--build <package>`, it also builds the clone of that package. Give the book the folder that `referenceFolder` names, from `@magicians/docs-site/clones/clones.ts`.
+
 ## How the pages show
 
 * Paths - a page's path on the site is its path in the book, with no `.md`. It keeps the case of its file, so `GUIDE.md` is at `/GUIDE`. A `README.md` stands for its folder.

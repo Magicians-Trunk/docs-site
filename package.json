@@ -1,6 +1,6 @@
 {
   "name": "@magicians/docs-site",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Magicians-Trunk/docs-site.git"
@@ -12,6 +12,8 @@
   "files": [
     "app",
     "!app/**/*.test.ts",
+    "clones",
+    "!clones/**/*.test.ts",
     "server",
     "!server/**/*.test.ts",
     "shared",
@@ -29,7 +31,10 @@
   "dependencies": {
     "@iconify-json/lucide": "^1.2.139",
     "@magicians/ui": "^0.5.0",
+    "@nuxt/schema": "^4.7.1",
     "@nuxt/ui": "^4.13.1",
+    "@types/hast": "^3.0.5",
+    "@types/mdast": "^4.0.4",
     "h3": "^1.15.11",
     "hast-util-sanitize": "^5.0.2",
     "hast-util-to-html": "^9.0.6",
@@ -39,7 +44,8 @@
     "mdast-util-to-hast": "^13.2.1",
     "micromark-extension-gfm": "^3.0.0",
     "nitropack": "^2.14.0",
-    "ufo": "^1.6.4"
+    "ufo": "^1.6.4",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@nuxt/test-utils": "^4.5.0",
@@ -48,10 +54,7 @@
   },
   "devDependencies": {
     "@magicians/config": "0.3.0",
-    "@nuxt/schema": "4.7.1",
     "@nuxt/test-utils": "4.5.0",
-    "@types/hast": "3.0.5",
-    "@types/mdast": "4.0.4",
     "@types/node": "24.19.1",
     "@vitest/coverage-v8": "5.1.2",
     "@vue/test-utils": "2.6.0",
